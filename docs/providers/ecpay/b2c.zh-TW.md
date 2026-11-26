@@ -20,6 +20,7 @@ B2C API 也可以開立給營業人買方的發票：在 `CustomerIdentifier` �
 | `[live]` | 我們的 live spec（`spec/einvoice/ecpay/live_spec.rb`）和它錄下的 VCR cassette（`spec/fixtures/vcr_cassettes/ecpay/`） | 2026-08-15 和 2026-11-15，stage | 真實的請求、回應和錯誤代碼。 |
 | `[code]` | 2.x adapter（`lib/einvoice/ecpay/`） | 2026-08 | adapter 目前的做法。它的註解說有些代碼已經 live 驗證過，但沒有 cassette 錄到這些代碼。 |
 | `[fixture]` | 另一個 SDK 針對同一個 API 的 wire 與錯誤 fixture。副本放在 `spec/fixtures/shared/ecpay/`，附有來源。我們在 2026-10-28 讀過。 | 傳輸層錯誤由該 SDK 的作者於 2026-08-15 在 stage 實際執行過 | 對方實際看到的錯誤代碼和訊息。 |
+| `[probe]` | 我們手動對 stage 執行的腳本。腳本不在 repo 裡。 | 2026-11-27 | adapter 無法送出的輸入，stage 會怎麼處理。 |
 
 `[doc 7896]` 指的是 `https://developers.ecpay.com.tw/7896/` 這一頁。各頁的編號列在第 3 節。
 
@@ -59,7 +60,7 @@ stage 環境的財政部平台經常失敗。所以 stage 會把每張發票都�
 
 - `Timestamp` 是 Unix 時間。ECPay 只接受 10 分鐘內的時間。請保持伺服器時鐘同步 `[doc 7896]`。
 - `Data` 是加密後的業務資料（2.3）。裡面也必須帶 `MerchantID`。
-- 文件的 `RqHeader` 裡沒有 `Revision`。adapter 會送 `"Revision": "3.0.0"`，回應也會原樣回傳 `[live]`。見第 7 節。
+- 文件的 `RqHeader` 裡沒有 `Revision`。adapter 會送 `"Revision": "3.0.0"`。stage 不使用它。見第 7 節。
 - 選填欄位沒有值時，直接不送，不要送 `null`。adapter 會拿掉第一層中值為 `nil` 的欄位 `[code]`。
 
 ### 2.3 加密
@@ -650,7 +651,15 @@ ECPay 會寫「重複」也會寫「重覆」，會寫「已作廢」也會寫�
 
 ## 7. 待解問題
 
-1. **`RqHeader.Revision`。** adapter 送出 `Revision: "3.0.0"`，但目前的文件完全沒有列出 `Revision` `[doc 7896]`。stage 接受沒有這個欄位的請求 `[code]`。這個欄位要拿掉嗎？
+1. **`RqHeader.Revision`。** adapter 送出 `Revision: "3.0.0"`，但目前的文件沒有列出它 `[doc 7896]`。第一個 adapter commit 說，較早讀到的文件把它列為必填。我們在 2026-11-27 對 stage 送了其他的值 `[probe]`：
+
+   | 我們送出 | 操作 | 結果 |
+   | --- | --- | --- |
+   | 不送 | 開立 | 成功。`RpHeader.Revision` 是 `null` |
+   | `9.9.9` | 開立、查詢、折讓、作廢折讓、作廢 | 成功。同樣的值會回傳 |
+   | `""`、`123`、200 個字元、`中文版本`、`true`、陣列、物件 | 查詢 | 成功。值會以文字回傳 |
+
+   ECPay 會丟掉 `RqHeader` 裡其他不認得的 key，只保留這一個。所以 stage 會讀這個欄位，但不使用它。我們認為它是給呼叫端記錄用的標記，但 ECPay 沒有這樣說明。它先保留，因為送出它沒有成本，而且正式環境沒有驗證過。要確認的話，請對正式環境送一個不帶它的請求。
 2. **卡片載具。** 悠遊卡和一卡通（`4`、`5`）沒有對應的 unified `CarrierType`。
 3. **B2B API。** ECPay 另外有 B2B 發票 API。它走的是 MIG 的交換流程嗎？我們需要它嗎？
 4. **403 的 body。** ECPay 會送什麼？adapter 用不到，但有樣本可以讓 fake 更貼近真實。

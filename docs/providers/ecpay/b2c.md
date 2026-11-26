@@ -18,6 +18,7 @@ The B2C API also issues invoices to a business buyer: send a 統一編號 in `Cu
 | `[live]` | Our live specs (`spec/einvoice/ecpay/live_spec.rb`) and the VCR cassettes they recorded (`spec/fixtures/vcr_cassettes/ecpay/`) | 2026-08-15 and 2026-11-15, stage | Real requests, responses and error codes. |
 | `[code]` | The 2.x adapter (`lib/einvoice/ecpay/`) | 2026-08 | What the adapter does today. Its comments name some codes as checked live, but no cassette records them. |
 | `[fixture]` | Wire and error fixtures of another SDK for the same API. A copy is in `spec/fixtures/shared/ecpay/`, with its source. We read them on 2026-10-28. | Transport errors run live on stage 2026-08-15, by that SDK's authors | Error codes and messages that its authors saw live. |
+| `[probe]` | A script that we ran by hand against stage. The script is not in the repo. | 2026-11-27 | What stage does with input that the adapter cannot send. |
 
 `[doc 7896]` means the page `https://developers.ecpay.com.tw/7896/`. Page numbers are listed in section 3.
 
@@ -57,7 +58,7 @@ Every endpoint is `POST`, `Content-Type: application/json`, over TLS 1.2 on port
 
 - `Timestamp` is a Unix time. ECPay accepts it for 10 minutes. Keep the server clock in sync `[doc 7896]`.
 - `Data` is the business payload, encrypted (2.3). It must also carry `MerchantID`.
-- The docs list no `Revision` in `RqHeader`. The adapter sends `"Revision": "3.0.0"`, and the response echoes it `[live]`. See 7.
+- The docs list no `Revision` in `RqHeader`. The adapter sends `"Revision": "3.0.0"`. Stage does not use it. See 7.
 - Leave out empty optional fields instead of sending `null`. The adapter drops `nil` values at the top level `[code]`.
 
 ### 2.3 Encryption
@@ -648,7 +649,15 @@ ECPay writes both 重複 and 重覆, and both 已作廢 and 已被作廢. Match 
 
 ## 7. Open questions
 
-1. **`RqHeader.Revision`.** The adapter sends `Revision: "3.0.0"`, but the current docs do not list `Revision` at all `[doc 7896]`. Stage accepts a request without it `[code]`. Should the field go?
+1. **`RqHeader.Revision`.** The adapter sends `Revision: "3.0.0"`, but the current docs do not list it `[doc 7896]`. The first adapter commit says that an older reading of the docs had it as required. We sent other values to stage on 2026-11-27 `[probe]`:
+
+   | We sent | Operations | Result |
+   | --- | --- | --- |
+   | Nothing | issue | Success. `RpHeader.Revision` is `null` |
+   | `9.9.9` | issue, query, allowance, void allowance, void | Success. The same value comes back |
+   | `""`, `123`, 200 characters, `中文版本`, `true`, an array, an object | query | Success. The value comes back as text |
+
+   ECPay drops other unknown keys in `RqHeader`, and keeps this one. So stage reads the field and does not use it. We think it is a label for the caller's logs, but ECPay does not say so. It stays, because sending it costs nothing, and production is not checked. To settle it, send one request without it to production.
 2. **Card carriers.** EasyCard and iPASS (`4`, `5`) have no unified `CarrierType`.
 3. **The B2B API.** ECPay also has a B2B invoice API. Is it the MIG exchange flow? Do we need it?
 4. **The body of a 403.** What does ECPay send? The adapter does not need it, but a sample would make the fake more real.
