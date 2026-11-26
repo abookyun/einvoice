@@ -347,6 +347,17 @@ RSpec.describe Einvoice::Input do
       expect(input.tax_breakdown.lines.first.gross_unit_price).to eq(99.75)
     end
 
+    # The total is what the buyer pays, so with tax-included items it is the
+    # rounded sum of the items. Without tax, the sales amount is.
+    it "rounds the sum of the items, not each line" do
+      items = [item(10.4), item(10.4)]
+      inclusive = allowance(items, nil).tax_breakdown
+      expect(inclusive).to have_attributes(total_amount: 21, tax_amount: 1, sales_amount: 20)
+
+      exclusive = allowance(items, nil, price_mode: "TAX_EXCLUSIVE").tax_breakdown
+      expect(exclusive).to have_attributes(sales_amount: 21, tax_amount: 1, total_amount: 22)
+    end
+
     it "adds tax to the unit price of a taxed line only" do
       mixed = Einvoice::InvoiceReference.new(number: "JU1", tax_type: :mixed, tax_rate: Rational(5, 100))
       items = [item(40, tax_type: "TAXABLE"), item(30, tax_type: "TAX_FREE")]

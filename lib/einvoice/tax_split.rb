@@ -65,12 +65,14 @@ module Einvoice
                                gross_amount: Number.plain(line.amount + line.tax),
                                gross_unit_price: Number.plain(gross_price.round(Number::DECIMAL_PLACES)))
       end
-      totals(lines, split, inclusive)
+      totals(lines, split)
     end
 
-    def totals(lines, split, inclusive)
+    # The split keeps each amount exact, and the tax is whole TWD, so with
+    # tax-included items the total is still the rounded sum of the items.
+    def totals(lines, split)
       tax = split.sum(&:tax)
-      sales = inclusive ? split.sum(0r) { |line| line.amount + line.tax }.round - tax : split.sum(0r, &:amount).round
+      sales = split.sum(0r, &:amount).round
       # Sum the exact split, not the lines: net_amount may be a Float, and 0.35 +
       # 0.15 as Floats rounds to 0, not 1.
       untaxed = lambda do |type|
