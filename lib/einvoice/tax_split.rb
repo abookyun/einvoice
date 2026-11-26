@@ -44,12 +44,8 @@ module Einvoice
         type
       end
       taxed = types.map { |type| TaxType::TAXED.include?(type) }
-      invalid!("tax_rate is required for a #{types.find { |t| TaxType::TAXED.include?(t) }} line", provider) if
-        taxed.any? && tax_rate.nil?
-
-      rate = taxed.any? ? Number.decimal!(tax_rate, field: "tax_rate", provider: provider) : 0r
-      # A taxed line at rate 0 would file taxable sales as untaxed.
-      invalid!("tax_rate must be above 0 when a line is taxable", provider) if taxed.any? && rate.zero?
+      # Input has checked the rate: a taxed line has one, above 0.
+      rate = taxed.any? ? tax_rate : 0r
       inclusive = price_mode == PriceMode::TAX_INCLUSIVE
       amounts = items.each_with_index.map do |item, index|
         Number.decimal!(item.amount, field: "items[#{index}].amount", provider: provider)

@@ -58,6 +58,8 @@ module Einvoice
       category = h[:category] && enum!(h[:category], InvoiceCategory::ALL, :category, provider)
       check_category!(category, buyer, provider)
       check_consumer_name!(category, buyer, provider)
+      tax_rate = tax_rate!(h[:tax_rate], items, tax_type, provider)
+      check_tax_rate!(tax_rate, items, tax_type, provider)
       parsed = IssueInvoiceInput.new(
         order_id: fetch!(h, :order_id, provider),
         buyer: buyer,
@@ -65,7 +67,7 @@ module Einvoice
         amount: amount,
         tax_type: tax_type,
         price_mode: enum!(h[:price_mode], PriceMode::ALL, :price_mode, provider),
-        tax_rate: tax_rate!(h[:tax_rate], items, tax_type, provider),
+        tax_rate: tax_rate,
         category: category,
         carrier: build_carrier(h[:carrier], provider),
         donation: build_donation(h[:donation], provider),
@@ -110,6 +112,7 @@ module Einvoice
       tax_rate = h[:tax_rate].nil? ? invoice.tax_rate : mig_rate!(h[:tax_rate], "tax_rate", provider)
       tax_rate ||= 0r if items.none? { |item| TaxType::TAXED.include?(item.tax_type || tax_type) }
       fail!("tax_rate is required, or invoice.tax_rate in the reference", provider) if tax_rate.nil?
+      check_tax_rate!(tax_rate, items, tax_type, provider)
 
       parsed = AllowanceInput.new(
         invoice: invoice,
@@ -408,6 +411,16 @@ module Einvoice
       return nil if types.include?(TaxType::SPECIAL)
 
       types.include?(TaxType::TAXABLE) ? STANDARD_TAX_RATE : 0r
+    end
+
+    # A taxed line needs a rate above 0. At rate 0 it would file taxable sales
+    # as untaxed. Lines that are not taxed do not use the rate.
+    def check_tax_rate!(rate, items, tax_type, provider)
+      taxed = items.map { |item| item.tax_type || tax_type }.find { |type| TaxType::TAXED.include?(type) }
+      return if taxed.nil?
+
+      fail!("tax_rate is required for a #{taxed} line", provider) if rate.nil?
+      fail!("tax_rate must be above 0 when a line is taxable", provider) if rate.zero?
     end
 
     def mig_rate!(value, field, provider)

@@ -406,6 +406,15 @@ RSpec.describe Einvoice::Input do
       end.to raise_error(Einvoice::ValidationError, /tax_rate is required, or invoice.tax_rate/)
     end
 
+    it "refuses rate 0 on a taxable line, from the input or from the reference" do
+      amount = { sales_amount: 100, tax_amount: 0, total_amount: 100 }
+      expect { allowance([item(100)], amount, tax_rate: 0) }
+        .to raise_error(Einvoice::ValidationError, /tax_rate must be above 0 when a line is taxable/)
+      zero = Einvoice::InvoiceReference.new(number: "JU1", tax_type: :taxable, tax_rate: 0r)
+      expect { allowance([item(100)], amount, invoice: zero) }
+        .to raise_error(Einvoice::ValidationError, /tax_rate must be above 0 when a line is taxable/)
+    end
+
     it "checks the amount against the items, as G0401 has it" do
       expect { allowance([item(90)], { sales_amount: 95, tax_amount: 5, total_amount: 100 }) }
         .to raise_error(Einvoice::ValidationError, /total_amount is 100, but the items add up to 90/)
