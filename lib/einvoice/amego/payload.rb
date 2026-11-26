@@ -211,8 +211,7 @@ module Einvoice
       # item (docs, section 4.3). Both come from the core's line. The unit price
       # is the amount over the quantity, rounded to 7 decimal places, so
       # +UnitPrice × Quantity+ can miss +Amount+ by that rounding: 94 over 3 is
-      # 31.3333333. The core's +net_unit_price+ is not used, because it comes
-      # from the item's unit price and can miss by the rounding of the tax.
+      # 31.3333333.
       def allowance_item(item, line)
         description = item.description.to_s
         max!(description, MAX_DESCRIPTION, "item description")

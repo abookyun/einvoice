@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 - **Ruby 3.3 or newer is required.** Ruby 3.2 reached its end of life in March 2026. 2.0.0.alpha2 still runs on 3.2.
 
+### Removed
+- **`TaxBreakdown::Line#net_unit_price`.** No adapter used it. The adapters that need a price without tax (Amego allowances, ezPay) take the line amount over the quantity instead, because the unit price can miss the amount by the rounding of the line tax.
+
 ## [2.0.0.alpha2] - 2026-11-20
 
 2.0 is a rewrite. 1.x was a client for one provider, Tradevan. 2.0 has one interface for several providers, so application code does not depend on one provider. **2.0 is not backward compatible.** 1.x stays in maintenance on `1-x-stable`. Pin `~> 1.4` if you depend on it. To move to 2.0, read [Upgrading from 1.x to 2.0](docs/upgrading-to-2.0.md).

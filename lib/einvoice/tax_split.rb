@@ -14,13 +14,12 @@ module Einvoice
                              :tax_amount, :total_amount)
 
   # One line of a TaxBreakdown. +net_amount+ excludes tax, +gross_amount+
-  # includes it, and +tax+ is whole TWD. The unit prices come from the item's
-  # +unit_price+, rounded to 7 decimal places (MIG 表 15-5). They are not
-  # derived from the amounts, so +unit price × quantity+ can differ from the
-  # amount by the rounding of the line tax. Each provider note says how much
-  # its API allows.
-  TaxBreakdown::Line = Data.define(:tax_type, :net_amount, :tax, :gross_amount, :net_unit_price,
-                                   :gross_unit_price)
+  # includes it, and +tax+ is whole TWD. +gross_unit_price+ comes from the
+  # item's +unit_price+, with tax, rounded to 7 decimal places (MIG 表 15-5).
+  # It is not derived from the amounts, so +unit price × quantity+ can differ
+  # from the amount by the rounding of the line tax. Each provider note says
+  # how much its API allows.
+  TaxBreakdown::Line = Data.define(:tax_type, :net_amount, :tax, :gross_amount, :gross_unit_price)
 
   # Splits tax over lines by the largest remainder: each taxed line takes the
   # whole part of its share, and the units left go to the lines with the
@@ -63,12 +62,10 @@ module Einvoice
 
       lines = items.each_with_index.map do |item, index|
         price = Number.decimal!(item.unit_price, field: "items[#{index}].unit_price", provider: provider)
-        net_price = taxed[index] && inclusive ? price / (1 + rate) : price
         gross_price = taxed[index] && !inclusive ? price * (1 + rate) : price
         line = split[index]
         TaxBreakdown::Line.new(tax_type: types[index], net_amount: Number.plain(line.amount), tax: line.tax,
                                gross_amount: Number.plain(line.amount + line.tax),
-                               net_unit_price: Number.plain(net_price.round(Number::DECIMAL_PLACES)),
                                gross_unit_price: Number.plain(gross_price.round(Number::DECIMAL_PLACES)))
       end
       totals(lines, split, inclusive)

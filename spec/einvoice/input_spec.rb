@@ -320,8 +320,7 @@ RSpec.describe Einvoice::Input do
     it "splits the tax out of tax-included items, and leaves the items as given" do
       input = allowance([item(100)], { sales_amount: 95, tax_amount: 5, total_amount: 100 })
       line = input.tax_breakdown.lines.first
-      expect(line).to have_attributes(net_amount: 95, tax: 5, gross_amount: 100, net_unit_price: 95.2380952,
-                                      gross_unit_price: 100)
+      expect(line).to have_attributes(net_amount: 95, tax: 5, gross_amount: 100, gross_unit_price: 100)
       expect(input.items.first).to have_attributes(amount: 100, unit_price: 100)
     end
 
