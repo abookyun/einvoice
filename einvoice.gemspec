@@ -26,8 +26,9 @@ Gem::Specification.new do |spec|
   spec.executables   = spec.files.grep(%r{^exe/}) { |f| File.basename(f) }
   spec.require_paths = ["lib"]
 
-  # Data.define (Ruby 3.2) is the backbone of the value model.
-  spec.required_ruby_version = ">= 3.2"
+  # Data.define (Ruby 3.2) is the backbone of the value model. The floor is 3.3
+  # because Ruby 3.2 reached its end of life in March 2026.
+  spec.required_ruby_version = ">= 3.3"
 
   # The core has zero runtime dependencies — the unified model, validation, and
   # error handling are plain Ruby + stdlib. Adapters add only what their wire

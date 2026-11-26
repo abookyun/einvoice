@@ -20,7 +20,7 @@ If you can test 2.0 against your own Tradevan account, read on. Please report wh
 
 ## Requirements
 
-- Ruby 3.2 or later. 1.x needed 3.1.
+- Ruby 3.3 or later. 1.x needed 3.1.
 - 2.0 has no runtime dependencies. faraday, multi_xml, activemodel and activesupport are gone. If your app uses one of them itself, add it to your own Gemfile.
 
 ## Setup

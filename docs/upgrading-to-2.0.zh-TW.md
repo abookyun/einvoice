@@ -22,7 +22,7 @@ gem "einvoice", "~> 1.4"
 
 ## 環境需求
 
-- Ruby 3.2 以上。1.x 需要的是 3.1。
+- Ruby 3.3 以上。1.x 需要的是 3.1。
 - 2.0 沒有執行期相依套件。faraday、multi_xml、activemodel 和 activesupport 都拿掉了。如果你的應用程式自己有用到其中之一，請加進你自己的 Gemfile。
 
 ## 設定
