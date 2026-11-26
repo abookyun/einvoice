@@ -259,15 +259,6 @@ RSpec.describe Einvoice::Tradevan::DefaultAPI::Provider do
       }.merge(overrides))
     end
 
-    # Through the provider, so Rules.issue_errors runs too: type A has no total rule.
-    it "sends allowance line totals that are not whole, with the payload checks on" do
-      allowance(items: [{ description: "A", quantity: 1, unit_price: 100.5, amount: 100.5 }],
-                amount: { sales_amount: 101, tax_amount: 5, total_amount: 106 }, price_mode: "TAX_EXCLUSIVE")
-
-      expect(issue_data).to include("type" => "A", "allowanceInclusiveAmount" => "106")
-      expect(issue_data["itemList"].first).to include("itemTotal" => "105.5")
-    end
-
     it "sends type A with the core's tax split, and reads the allowance number" do
       result = allowance
 

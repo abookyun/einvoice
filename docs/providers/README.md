@@ -78,7 +78,7 @@ The caller's `AmountSummary` is optional. Without it, the core fills it from the
 **Input checks.** The core checks these before an adapter runs. A value object built with `.new` goes through the same checks as a Hash.
 
 - `ubn` is 8 digits: a company's 統一編號. MIG 表 4-7 allows a BAN of 8 to 10 digits, but the 9- and 10-digit forms are not used for a buyer here. A B2B invoice needs a `ubn`. If the caller sets `category`, it must agree with `ubn`.
-- Totals are integers and not negative. Item quantity, price and amount are numbers with at most 7 decimals. An invoice item may be negative, as a discount line. An allowance item may not (MIG 4.1).
+- Totals are integers and not negative. Item quantity, price and amount are numbers with at most 7 decimals. An invoice item may be negative, as a discount line. An allowance item may not (MIG 4.1), and its amount is whole TWD (MIG G0401).
 - The amounts agree with the items, as described above.
 - A mobile barcode is `/` and 7 characters. A citizen certificate is 2 letters and 14 digits. These formats come from the ECPay and ezPay docs: the MIG lists the carrier types only.
 - A void reason is 1 to 20 characters. A void allowance reason is optional. The core fills `作廢折讓` when it is missing.

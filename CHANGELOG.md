@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 - **Ruby 3.3 or newer is required.** Ruby 3.2 reached its end of life in March 2026. 2.0.0.alpha2 still runs on 3.2.
+- **An allowance item amount has to be whole TWD.** MIG G0401 wants each item amount without tax as an integer, and the line tax is an integer too. The core used to take 7 decimal places here, as on an invoice, and split 10.5 into 9.5 and a tax of 1. Quantity and unit price may still have decimals.
 
 ### Removed
 - **`TaxBreakdown::Line#net_unit_price`.** No adapter used it. The adapters that need a price without tax (Amego allowances, ezPay) take the line amount over the quantity instead, because the unit price can miss the amount by the rounding of the line tax.

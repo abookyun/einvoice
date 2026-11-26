@@ -169,6 +169,23 @@ RSpec.describe Einvoice::Input do
       expect(input.tax_breakdown).to have_attributes(taxable_amount: 0, tax_free_amount: 1, sales_amount: 1)
     end
 
+    it "keeps a fractional amount as a Float" do
+      items = [{ "description" => "a", "quantity" => 1, "unit_price" => 10.5, "amount" => 10.5 }]
+      lines = issue(items: items, amount: nil).tax_breakdown.lines.map { |line| [line.net_amount, line.tax] }
+      expect(lines).to eq([[9.5, 1]])
+    end
+
+    # The total is what the buyer pays, so with tax-included items it is the
+    # rounded sum of the items. Without tax, the sales amount is.
+    it "rounds the sum of the items, not each line" do
+      items = [{ "description" => "a", "quantity" => 1, "unit_price" => 10.4, "amount" => 10.4 }] * 2
+      inclusive = issue(items: items, amount: nil).tax_breakdown
+      expect(inclusive).to have_attributes(total_amount: 21, tax_amount: 1, sales_amount: 20)
+
+      exclusive = issue(items: items, amount: nil, price_mode: "TAX_EXCLUSIVE").tax_breakdown
+      expect(exclusive).to have_attributes(sales_amount: 21, tax_amount: 1, total_amount: 22)
+    end
+
     # The same rule as invoice.total_amount in a reference, so a JSON document
     # with string amounts reads the same in both places.
     it "reads totals as whole numbers, from a string too" do
@@ -354,13 +371,14 @@ RSpec.describe Einvoice::Input do
 
     # Four shares of 0.5 each used to round up to 1, 1, 1 and leave -1 for the
     # last line. Largest remainder gives the 2 units to the last two lines.
+    # With tax included, four shares of 11 / 21 did the same.
     it "never gives a line negative tax when the shares round up" do
       exclusive = allowance([item(10)] * 4, { sales_amount: 40, tax_amount: 2, total_amount: 42 },
                             price_mode: "TAX_EXCLUSIVE")
       expect(taxes(exclusive)).to eq([[10, 0], [10, 0], [10, 1], [10, 1]])
 
-      inclusive = allowance([item(10.5)] * 4, { sales_amount: 40, tax_amount: 2, total_amount: 42 })
-      expect(taxes(inclusive)).to eq([[10.5, 0], [10.5, 0], [9.5, 1], [9.5, 1]])
+      inclusive = allowance([item(11)] * 4, { sales_amount: 42, tax_amount: 2, total_amount: 44 })
+      expect(taxes(inclusive)).to eq([[11, 0], [11, 0], [10, 1], [10, 1]])
     end
 
     it "adds the tax to tax-excluded items" do
@@ -368,17 +386,6 @@ RSpec.describe Einvoice::Input do
                         price_mode: "TAX_EXCLUSIVE")
       expect(taxes(input)).to eq([[95, 5], [48, 2]])
       expect(input.tax_breakdown.lines.first.gross_unit_price).to eq(99.75)
-    end
-
-    # The total is what the buyer pays, so with tax-included items it is the
-    # rounded sum of the items. Without tax, the sales amount is.
-    it "rounds the sum of the items, not each line" do
-      items = [item(10.4), item(10.4)]
-      inclusive = allowance(items, nil).tax_breakdown
-      expect(inclusive).to have_attributes(total_amount: 21, tax_amount: 1, sales_amount: 20)
-
-      exclusive = allowance(items, nil, price_mode: "TAX_EXCLUSIVE").tax_breakdown
-      expect(exclusive).to have_attributes(sales_amount: 21, tax_amount: 1, total_amount: 22)
     end
 
     it "adds tax to the unit price of a taxed line only" do
@@ -392,9 +399,15 @@ RSpec.describe Einvoice::Input do
       expect(inclusive.tax_breakdown.lines.map(&:gross_unit_price)).to eq([40, 30])
     end
 
-    it "keeps a fractional amount as a Float" do
-      input = allowance([item(10.5)], { sales_amount: 10, tax_amount: 1, total_amount: 11 })
-      expect(taxes(input)).to eq([[9.5, 1]])
+    # G0401 wants whole TWD amounts without tax. A line tax is whole, so the
+    # amount has to be whole with tax too. The unit price may have decimals.
+    it "refuses an item amount that is not whole" do
+      expect { allowance([item(10.5)], nil) }
+        .to raise_error(Einvoice::ValidationError, /items\[0\].amount must be a whole number on an allowance/)
+      expect { allowance([item(10.5)], nil, price_mode: "TAX_EXCLUSIVE") }
+        .to raise_error(Einvoice::ValidationError, /items\[0\].amount must be a whole number on an allowance/)
+      input = allowance([item(100, quantity: 3, unit_price: 33.3333333)], nil)
+      expect(taxes(input)).to eq([[95, 5]])
     end
 
     # A zero-rated invoice, such as an export, has no tax to split out. The core
