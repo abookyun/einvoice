@@ -62,6 +62,19 @@ RSpec.describe Einvoice::Input do
         .to raise_error(Einvoice::ValidationError, /amount.sales_amount must be a whole number/)
     end
 
+    it "rejects an amount that is not a number" do
+      bad = issue_hash.merge("amount" => { "sales_amount" => "abc", "tax_amount" => 0, "total_amount" => 100 })
+      expect { described_class.issue(bad) }
+        .to raise_error(Einvoice::ValidationError, /amount.sales_amount must be a whole number, got "abc"/)
+    end
+
+    # Adapters send these as they are, so a line gives 95 or 9.5, not a Rational.
+    it "gives the numbers of a line as an Integer or a Float" do
+      items = [{ "description" => "a", "quantity" => 1, "unit_price" => 10.5, "amount" => 10.5 }]
+      line = described_class.issue(issue_hash.merge("items" => items, "amount" => nil)).tax_breakdown.lines.first
+      expect([line.net_amount, line.tax, line.gross_amount, line.gross_unit_price]).to eql([9.5, 1, 10.5, 10.5])
+    end
+
     it "rejects an unknown tax_type" do
       expect { described_class.issue(issue_hash.merge("tax_type" => "WHATEVER")) }
         .to raise_error(Einvoice::ValidationError, /tax_type/)
@@ -173,6 +186,16 @@ RSpec.describe Einvoice::Input do
                     amount: { "sales_amount" => 80, "tax_amount" => 4, "total_amount" => 84 })
       lines = input.tax_breakdown.lines.map { |line| [line.net_amount, line.tax, line.gross_amount] }
       expect(lines).to eq([[100, 5, 105], [-20, -1, -21]])
+    end
+
+    # A discount can cancel the taxed lines out. Then there is no tax to
+    # spread over them.
+    it "gives no tax when the taxed lines add up to zero" do
+      items = [{ "description" => "a", "quantity" => 1, "unit_price" => 100, "amount" => 100 },
+               { "description" => "discount", "quantity" => 1, "unit_price" => -100, "amount" => -100 }]
+      input = issue(price_mode: "TAX_EXCLUSIVE", amount: nil, items: items)
+      expect(input.tax_breakdown.lines.map(&:tax)).to eq([0, 0])
+      expect(input.amount).to eq(Einvoice::AmountSummary.new(sales_amount: 0, tax_amount: 0, total_amount: 0))
     end
 
     # A discount larger than the sale would take the derived totals below

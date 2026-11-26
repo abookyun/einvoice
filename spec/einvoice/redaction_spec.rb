@@ -66,6 +66,10 @@ RSpec.describe Einvoice::Redaction do
       url = check("https://einvoice.example/gateway/")
       expect(url).to eq("https://einvoice.example/gateway")
       expect(url).to be_frozen
+
+      local = check("http://localhost:3000/")
+      expect(local).to eq("http://localhost:3000")
+      expect(local).to be_frozen
     end
 
     # A client appends its path, so a query or a fragment would end up in the
@@ -77,8 +81,10 @@ RSpec.describe Einvoice::Redaction do
         .to raise_error(Einvoice::ValidationError, /query or a fragment/)
     end
 
-    it "refuses plain http to another host" do
+    it "refuses plain http to another host, and other schemes on localhost" do
       expect { check("http://einvoice.example") }
+        .to raise_error(Einvoice::ValidationError, /base_url must use https/)
+      expect { check("ftp://localhost") }
         .to raise_error(Einvoice::ValidationError, /base_url must use https/)
     end
 
