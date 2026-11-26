@@ -104,6 +104,7 @@ store(result.reference.to_h)
 - adapter 會把 `saleIdentifier` 組成 `"#{company_un}_#{org_id}_#{order_id}"`。你的 `order_id` 會當成 `transactionNumber` 送出。
 - 請把 `result.reference.to_h` 和訂單一起存起來。作廢、折讓和查詢會從裡面取得需要的資料，所以你不用自己保存 `saleIdentifier` 或發票日期。
 - 買方有 `ubn` 時，會開成 B2B 發票。關貿 adapter 只接受 5% 的稅率，也不支援混合稅率。
+- 1.x 的每個值都是字串，因為關貿要的是字串。2.0 也接受數字字串，例如 `"5000"`，所以你 1.x 程式碼組出來的值還是可以用。adapter 送給關貿的仍然是字串。
 
 ## 作廢、折讓和作廢折讓
 

@@ -102,6 +102,7 @@ store(result.reference.to_h)
 - The adapter builds `saleIdentifier` as `"#{company_un}_#{org_id}_#{order_id}"`. Your `order_id` becomes `transactionNumber`.
 - Store `result.reference.to_h` with your order. Void, allowance and query read what they need from it, so you do not keep the `saleIdentifier` or the invoice date yourself.
 - A buyer with a `ubn` makes a B2B invoice. Tradevan's adapter takes a tax rate of 5% only, and no mixed tax.
+- 1.x took every value as a string, because Tradevan wants strings. 2.0 also takes numeric strings, such as `"5000"`, so the values your 1.x code built still work. The adapter still sends strings to Tradevan.
 
 ## Void, allowance and void allowance
 
