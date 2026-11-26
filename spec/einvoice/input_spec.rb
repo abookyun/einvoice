@@ -347,6 +347,17 @@ RSpec.describe Einvoice::Input do
       expect(input.tax_breakdown.lines.first.gross_unit_price).to eq(99.75)
     end
 
+    it "adds tax to the unit price of a taxed line only" do
+      mixed = Einvoice::InvoiceReference.new(number: "JU1", tax_type: :mixed, tax_rate: Rational(5, 100))
+      items = [item(40, tax_type: "TAXABLE"), item(30, tax_type: "TAX_FREE")]
+      exclusive = allowance(items, { sales_amount: 70, tax_amount: 2, total_amount: 72 }, invoice: mixed,
+                                                                                         price_mode: "TAX_EXCLUSIVE")
+      expect(exclusive.tax_breakdown.lines.map(&:gross_unit_price)).to eq([42, 30])
+
+      inclusive = allowance(items, { sales_amount: 68, tax_amount: 2, total_amount: 70 }, invoice: mixed)
+      expect(inclusive.tax_breakdown.lines.map(&:gross_unit_price)).to eq([40, 30])
+    end
+
     it "keeps a fractional amount as a Float" do
       input = allowance([item(10.5)], { sales_amount: 10, tax_amount: 1, total_amount: 11 })
       expect(taxes(input)).to eq([[9.5, 1]])

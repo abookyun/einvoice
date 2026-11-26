@@ -44,21 +44,22 @@ module Einvoice
         type
       end
       taxed = types.map { |type| TaxType::TAXED.include?(type) }
-      # Input has checked the rate: a taxed line has one, above 0.
-      rate = taxed.any? ? tax_rate : 0r
+      # Input has checked the rate: a taxed line has one, above 0. A line that
+      # is not taxed has rate 0.
+      rates = taxed.map { |line_taxed| line_taxed ? tax_rate : 0r }
       inclusive = price_mode == PriceMode::TAX_INCLUSIVE
       amounts = items.each_with_index.map do |item, index|
         Number.decimal!(item.amount, field: "items[#{index}].amount", provider: provider)
       end
       split = if inclusive
-                split(amounts, taxable: taxed, rate: rate)
+                split(amounts, taxable: taxed, rate: tax_rate)
               else
-                allocate(amounts, taxable: taxed, total_tax: (taxable_sum(amounts, taxed) * rate).round)
+                allocate(amounts, taxable: taxed, total_tax: (taxable_sum(amounts, taxed) * tax_rate).round)
               end
 
       lines = items.each_with_index.map do |item, index|
         price = Number.decimal!(item.unit_price, field: "items[#{index}].unit_price", provider: provider)
-        gross_price = taxed[index] && !inclusive ? price * (1 + rate) : price
+        gross_price = inclusive ? price : price * (1 + rates[index])
         line = split[index]
         TaxBreakdown::Line.new(tax_type: types[index], net_amount: Number.plain(line.amount), tax: line.tax,
                                gross_amount: Number.plain(line.amount + line.tax),
