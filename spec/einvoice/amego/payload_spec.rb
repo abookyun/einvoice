@@ -82,7 +82,9 @@ RSpec.describe Einvoice::Amego::Payload do
     it "sends the rate as a decimal, and takes 0 or 0.05 only" do
       expect(issue(tax_rate: 0.05)["TaxRate"]).to eq("0.05")
       expect(issue(tax_rate: "0.05")["TaxRate"]).to eq("0.05")
-      expect { issue(tax_rate: 0.01) }.to raise_error(Einvoice::UnsupportedError, /0 or 0.05/)
+      # Not a real rate: a future change of the general rate. See GeneralRateHelper.
+      general_rate_becomes(Rational(8, 100))
+      expect { issue(tax_rate: 0.08) }.to raise_error(Einvoice::UnsupportedError, /0 or 0.05/)
     end
 
     describe "carriers" do
@@ -205,9 +207,11 @@ RSpec.describe Einvoice::Amego::Payload do
     end
 
     it "takes a tax rate of 0 or 0.05 only" do
+      # Not a real rate: a future change of the general rate. See GeneralRateHelper.
+      general_rate_becomes(Rational(8, 100))
       expect do
-        allowance(tax_rate: "0.01", items: [{ description: "a", quantity: 1, unit_price: 100, amount: 100 }],
-                  amount: { sales_amount: 99, tax_amount: 1, total_amount: 100 })
+        allowance(tax_rate: "0.08", items: [{ description: "a", quantity: 1, unit_price: 100, amount: 100 }],
+                  amount: { sales_amount: 93, tax_amount: 7, total_amount: 100 })
       end.to raise_error(Einvoice::UnsupportedError, /0 or 0.05/)
     end
 

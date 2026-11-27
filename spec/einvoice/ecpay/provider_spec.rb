@@ -97,8 +97,10 @@ RSpec.describe Einvoice::ECPay::Provider do
         .to raise_error(Einvoice::UnsupportedError, /foreign_currency/)
     end
 
-    it "refuses a taxable rate other than 5%" do
-      expect { provider.issue(issue_input(tax_rate: 0.01)) }
+    it "refuses a taxable rate other than 5%, even when the general rate changes" do
+      # Not a real rate: a future change of the general rate. See GeneralRateHelper.
+      general_rate_becomes(Rational(8, 100))
+      expect { provider.issue(issue_input(tax_rate: 0.08)) }
         .to raise_error(Einvoice::UnsupportedError, /0.05 only/)
       expect(ecpay.requests).to be_empty
     end
@@ -376,9 +378,11 @@ RSpec.describe Einvoice::ECPay::Provider do
     end
 
     it "refuses an allowance taxed at a rate ECPay does not have" do
-      at_one_percent = allowance_input.merge(tax_rate: 0.01,
-                                             amount: { sales_amount: 99, tax_amount: 1, total_amount: 100 })
-      expect { provider.allowance(at_one_percent) }
+      # Not a real rate: a future change of the general rate. See GeneralRateHelper.
+      general_rate_becomes(Rational(8, 100))
+      at_eight_percent = allowance_input.merge(tax_rate: 0.08,
+                                               amount: { sales_amount: 93, tax_amount: 7, total_amount: 100 })
+      expect { provider.allowance(at_eight_percent) }
         .to raise_error(Einvoice::UnsupportedError, /0.05 only/)
     end
 

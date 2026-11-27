@@ -43,7 +43,12 @@ module Einvoice
     # The rates the MIG allows [mig 表 4-18].
     TAX_RATES = [0, Rational(1, 100), Rational(2, 100), Rational(5, 100), Rational(15, 100),
                  Rational(25, 100)].freeze
-    STANDARD_TAX_RATE = Rational(5, 100)
+    # The general rate (一般稅額) is 5% to 10% [營業稅法第 10 條], and 0.05 is
+    # the only MIG rate in that range. The other MIG rates are for special tax
+    # (特種稅額) [第 11 至 13 條]. If the general rate changes, change it here.
+    # Each adapter keeps its own check, because a provider may stay at 5%.
+    TAXABLE_RATES = [Rational(5, 100)].freeze
+    STANDARD_TAX_RATE = TAXABLE_RATES.first
     # A reference or an allowance can describe a mixed-tax invoice.
     REFERENCE_TAX_TYPES = (TaxType::ALL + [TaxType::MIXED]).freeze
 
@@ -427,13 +432,19 @@ module Einvoice
     end
 
     # A taxed line needs a rate above 0. At rate 0 it would file taxable sales
-    # as untaxed. Lines that are not taxed do not use the rate.
+    # as untaxed. A taxable line takes the general rate only. Lines that are
+    # not taxed do not use the rate.
     def check_tax_rate!(rate, items, tax_type, provider)
-      taxed = items.map { |item| item.tax_type || tax_type }.find { |type| TaxType::TAXED.include?(type) }
+      types = items.map { |item| item.tax_type || tax_type }
+      taxed = types.find { |type| TaxType::TAXED.include?(type) }
       return if taxed.nil?
 
       fail!("tax_rate is required for a #{taxed} line", provider) if rate.nil?
       fail!("tax_rate must be above 0 when a line is taxable", provider) if rate.zero?
+      return unless types.include?(TaxType::TAXABLE) && !TAXABLE_RATES.include?(rate)
+
+      fail!("a taxable line takes the general rate #{TAXABLE_RATES.map { |r| Number.plain(r) }.join(', ')}, " \
+            "got #{Number.plain(rate)}. The other rates are for special tax", provider)
     end
 
     def mig_rate!(value, field, provider)

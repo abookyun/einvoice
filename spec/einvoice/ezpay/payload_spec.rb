@@ -117,7 +117,9 @@ RSpec.describe Einvoice::EzPay::Payload do
 
     it "sends the rate as a percent, and takes 0 or 0.05 only" do
       expect(issue(tax_rate: 0.05)["TaxRate"]).to eq("5")
-      expect { issue(tax_rate: 0.01) }.to raise_error(Einvoice::UnsupportedError, /0 or 0.05/)
+      # Not a real rate: a future change of the general rate. See GeneralRateHelper.
+      general_rate_becomes(Rational(8, 100))
+      expect { issue(tax_rate: 0.08) }.to raise_error(Einvoice::UnsupportedError, /0 or 0.05/)
     end
 
     it "refuses special tax" do
@@ -212,9 +214,11 @@ RSpec.describe Einvoice::EzPay::Payload do
 
     it "takes a tax rate of 0 or 0.05 only, and no special tax" do
       item = [{ description: "a", quantity: 1, unit_price: 100, amount: 100 }]
+      # Not a real rate: a future change of the general rate. See GeneralRateHelper.
+      general_rate_becomes(Rational(8, 100))
       expect do
-        allowance(items: item, invoice: { tax_rate: "0.01" },
-                  amount: { sales_amount: 99, tax_amount: 1, total_amount: 100 })
+        allowance(items: item, invoice: { tax_rate: "0.08" },
+                  amount: { sales_amount: 93, tax_amount: 7, total_amount: 100 })
       end.to raise_error(Einvoice::UnsupportedError, /0 or 0.05/)
       expect do
         allowance(items: item, invoice: { tax_type: "SPECIAL" },

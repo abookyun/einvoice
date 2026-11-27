@@ -305,6 +305,16 @@ RSpec.describe Einvoice::Input do
       expect(error_for { issue(tax_rate: 0) }).to match(/tax_rate must be above 0 when a line is taxable/)
     end
 
+    # 營業稅法第 10 條 sets the general rate at 5% to 10%. The other MIG rates
+    # are for special tax, and a bank takes 5% as special tax too.
+    it "takes the general rate on a taxable line, and the other rates as special tax" do
+      expect(error_for { issue(tax_rate: 0.01) })
+        .to match(/a taxable line takes the general rate 0.05, got 0.01. The other rates are for special tax/)
+      expect(error_for { issue(tax_rate: 0.15) }).to match(/takes the general rate 0.05, got 0.15/)
+      expect(issue(tax_type: "SPECIAL", tax_rate: 0.05).tax_rate).to eq(Rational(5, 100))
+      expect(issue(tax_type: "SPECIAL", tax_rate: 0.01).tax_rate).to eq(Rational(1, 100))
+    end
+
     it "accepts only the MIG tax rates, as decimals" do
       expect(issue(tax_type: "SPECIAL", tax_rate: 0.15).tax_rate).to eq(Rational(15, 100))
       expect(error_for { issue(tax_rate: 5) }).to match(/tax_rate must be one of the MIG rates/)
@@ -453,8 +463,9 @@ RSpec.describe Einvoice::Input do
     end
 
     it "takes the tax type and rate from the input before the reference, and has no default" do
-      input = allowance([item(100)], { sales_amount: 99, tax_amount: 1, total_amount: 100 }, tax_rate: 0.01)
-      expect(input.tax_rate).to eq(Rational(1, 100))
+      input = allowance([item(100)], { sales_amount: 99, tax_amount: 1, total_amount: 100 },
+                        tax_type: "SPECIAL", tax_rate: 0.01)
+      expect(input).to have_attributes(tax_type: :special, tax_rate: Rational(1, 100))
 
       expect { allowance([item(100)], { sales_amount: 95, tax_amount: 5, total_amount: 100 }, invoice: "JU1") }
         .to raise_error(Einvoice::ValidationError, /tax_type is required, or invoice.tax_type in the reference/)
@@ -464,13 +475,16 @@ RSpec.describe Einvoice::Input do
       end.to raise_error(Einvoice::ValidationError, /tax_rate is required, or invoice.tax_rate/)
     end
 
-    it "refuses rate 0 on a taxable line, from the input or from the reference" do
+    it "refuses rate 0 or a special rate on a taxable line, from the input or from the reference" do
       amount = { sales_amount: 100, tax_amount: 0, total_amount: 100 }
       expect { allowance([item(100)], amount, tax_rate: 0) }
         .to raise_error(Einvoice::ValidationError, /tax_rate must be above 0 when a line is taxable/)
       zero = Einvoice::InvoiceReference.new(number: "JU1", tax_type: :taxable, tax_rate: 0r)
       expect { allowance([item(100)], amount, invoice: zero) }
         .to raise_error(Einvoice::ValidationError, /tax_rate must be above 0 when a line is taxable/)
+      one = Einvoice::InvoiceReference.new(number: "JU1", tax_type: :taxable, tax_rate: Rational(1, 100))
+      expect { allowance([item(100)], { sales_amount: 99, tax_amount: 1, total_amount: 100 }, invoice: one) }
+        .to raise_error(Einvoice::ValidationError, /a taxable line takes the general rate 0.05, got 0.01/)
     end
 
     it "checks the amount against the items, as G0401 has it" do

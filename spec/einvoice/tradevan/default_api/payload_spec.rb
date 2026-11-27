@@ -189,7 +189,9 @@ RSpec.describe Einvoice::Tradevan::DefaultAPI::Payload do
     end
 
     it "refuses a taxable rate other than 0.05, which DEFAULTAPI cannot carry" do
-      expect { build(issue_input(tax_rate: 0.01)) }
+      # Not a real rate: a future change of the general rate. See GeneralRateHelper.
+      general_rate_becomes(Rational(8, 100))
+      expect { build(issue_input(tax_rate: 0.08)) }
         .to raise_error(Einvoice::UnsupportedError, /0\.05 only/)
     end
   end
