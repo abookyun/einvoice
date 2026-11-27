@@ -113,6 +113,7 @@ module Einvoice
       fail!("tax_type is required, or invoice.tax_type in the reference", provider) if tax_type.nil?
 
       items = build_items(h[:items], provider)
+      check_item_tax_types!(items, tax_type, provider)
       check_not_negative!(items, provider)
       check_whole_amounts!(items, provider)
       tax_rate = h[:tax_rate].nil? ? invoice.tax_rate : mig_rate!(h[:tax_rate], "tax_rate", provider)
@@ -369,6 +370,16 @@ module Einvoice
     end
 
     # --- checks ----------------------------------------------------------------
+
+    # Only an allowance can have a MIXED tax type, from the reference of a
+    # mixed-tax invoice. MIXED is not a type of a line, so each item then needs
+    # its own.
+    def check_item_tax_types!(items, tax_type, provider)
+      return unless tax_type == TaxType::MIXED
+
+      index = items.index { |item| item.tax_type.nil? }
+      fail!("items[#{index}].tax_type is required when the invoice has mixed tax", provider) if index
+    end
 
     # G0401 wants each item amount without tax in whole TWD [mig 表 18-5]. A
     # line tax is whole TWD too, so the amount the caller gives has to be whole,

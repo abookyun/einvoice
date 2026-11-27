@@ -168,9 +168,10 @@ module Einvoice
     end
 
     # The tax of every line and the MIG totals, computed by the core. See
-    # {TaxBreakdown}.
+    # {TaxBreakdown}. +provider+ is not used: Input has checked the input, so
+    # the breakdown raises no error to name a provider in.
     def tax_breakdown(provider: nil)
-      TaxSplit.breakdown(items, tax_type: tax_type, tax_rate: tax_rate, price_mode: price_mode, provider: provider)
+      TaxSplit.breakdown(items, tax_type: tax_type, tax_rate: tax_rate, price_mode: price_mode)
     end
   end
 
@@ -268,8 +269,9 @@ module Einvoice
       super
     end
 
+    # See IssueInvoiceInput#tax_breakdown.
     def tax_breakdown(provider: nil)
-      TaxSplit.breakdown(items, tax_type: tax_type, tax_rate: tax_rate, price_mode: price_mode, provider: provider)
+      TaxSplit.breakdown(items, tax_type: tax_type, tax_rate: tax_rate, price_mode: price_mode)
     end
   end
 

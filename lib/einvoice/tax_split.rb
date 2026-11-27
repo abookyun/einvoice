@@ -34,23 +34,18 @@ module Einvoice
     module_function
 
     # The TaxBreakdown of +items+. An item without a tax_type has the invoice's.
-    # With a MIXED invoice tax type, every item needs its own.
-    def breakdown(items, tax_type:, tax_rate:, price_mode:, provider: nil)
-      types = items.each_with_index.map do |item, index|
-        type = item.tax_type || tax_type
-        if type.nil? || type == TaxType::MIXED
-          invalid!("items[#{index}].tax_type is required when the invoice has mixed tax", provider)
-        end
-        type
-      end
+    # Input has checked every value: each line has a tax type (an item of a
+    # MIXED invoice has its own), and each number is valid. The breakdown only
+    # reads the items' numbers as Rationals, because the items keep the
+    # caller's values as given.
+    def breakdown(items, tax_type:, tax_rate:, price_mode:)
+      types = items.map { |item| item.tax_type || tax_type }
       taxed = types.map { |type| TaxType::TAXED.include?(type) }
       # Input has checked the rate: a taxed line has one, above 0. A line that
       # is not taxed has rate 0.
       rates = taxed.map { |line_taxed| line_taxed ? tax_rate : 0r }
       inclusive = price_mode == PriceMode::TAX_INCLUSIVE
-      amounts = items.each_with_index.map do |item, index|
-        Number.decimal!(item.amount, field: "items[#{index}].amount", provider: provider)
-      end
+      amounts = items.map { |item| Number.to_rational(item.amount) }
       split = if inclusive
                 split(amounts, taxable: taxed, rate: tax_rate)
               else
@@ -58,7 +53,7 @@ module Einvoice
               end
 
       lines = items.each_with_index.map do |item, index|
-        price = Number.decimal!(item.unit_price, field: "items[#{index}].unit_price", provider: provider)
+        price = Number.to_rational(item.unit_price)
         gross_price = inclusive ? price : price * (1 + rates[index])
         line = split[index]
         TaxBreakdown::Line.new(tax_type: types[index], net_amount: Number.plain(line.amount), tax: line.tax,
@@ -111,10 +106,6 @@ module Einvoice
       order = amounts.each_index.select { |i| taxable[i] }.sort_by { |i| [taxes[i] - shares[i], -i] }
       (total - taxes.sum).times { |k| taxes[order[k]] += 1 }
       taxes
-    end
-
-    def invalid!(message, provider)
-      raise ValidationError.new(message, provider: provider || "einvoice")
     end
   end
 end
