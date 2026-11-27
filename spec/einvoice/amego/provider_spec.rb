@@ -102,6 +102,28 @@ RSpec.describe Einvoice::Amego::Provider, "adapter details" do
       expect(provider.query({ invoice: issued.reference }).status).to be_nil
     end
 
+    # invoice_query sends both totals [live]. A bad one used to read as 0.
+    it "raises ProviderError for a total that is missing or not a whole number" do
+      issued = provider.issue(issue_input)
+      [["total_amount", "abc"], ["total_amount", 99.6], ["tax_amount", nil]].each do |field, bad|
+        amego.invoice(issued.invoice_number)["report"] = { field => bad }
+        expect { provider.query({ invoice: issued.reference }) }
+          .to raise_error(Einvoice::ProviderError, /amego response has (no|a) #{field}/)
+      end
+    end
+
+    it "raises ProviderError for an item number that is not a number, and reads a missing one as nil" do
+      issued = provider.issue(issue_input)
+      item = { "description" => "a", "quantity" => 1, "unit_price" => "x", "amount" => 100, "tax_type" => 1 }
+      amego.invoice(issued.invoice_number)["report"] = { "product_item" => [item] }
+      expect { provider.query({ invoice: issued.reference }) }
+        .to raise_error(Einvoice::ProviderError, /product_item unit_price that is not a number/)
+
+      amego.invoice(issued.invoice_number)["report"] = { "product_item" => [item.merge("unit_price" => nil)] }
+      expect(provider.query({ invoice: issued.reference }).items.first)
+        .to have_attributes(quantity: 1, unit_price: nil, amount: 100)
+    end
+
     it "reads a rate that is not a MIG rate as nil" do
       issued = provider.issue(issue_input)
       amego.invoice(issued.invoice_number)["data"]["TaxRate"] = "0.07"
@@ -155,11 +177,12 @@ RSpec.describe Einvoice::Amego::Provider, "adapter details" do
 
     it "blames Amego when the invoice it finds has no date" do
       issued = provider.issue(issue_input)
+      found = { "invoice_number" => issued.invoice_number, "buyer_name" => "王小明", "tax_amount" => 0,
+                "total_amount" => 100 }
       stub_request(:post, "#{FakeAmego::BASE_URL}/json/invoice_query")
-        .to_return(body: JSON.generate("code" => 0, "msg" => "",
-                                       "data" => { "invoice_number" => issued.invoice_number, "buyer_name" => "王小明" }))
+        .to_return(body: JSON.generate("code" => 0, "msg" => "", "data" => found))
       expect { credit(issued, invoice: issued.reference.with(invoice_datetime: nil)) }
-        .to raise_error(Einvoice::ProviderError) { |error|
+        .to raise_error(Einvoice::ProviderError, /the invoice found by number has none/) { |error|
           expect(error.reason).to eq(Einvoice::Reason::LOOKUP_FAILED)
         }
     end

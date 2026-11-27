@@ -311,7 +311,7 @@ core 的 `tax_breakdown` 提供這些總計：`taxable_amount`、`tax_free_amoun
 
 `UnitPrice` 是該列的 `net_amount` 除以數量，四捨五入到小數點後 7 位。所以 `UnitPrice × Quantity` 可能和 `Amount` 差一點：94 除以 3 是 `31.3333333`。Amego 接受了這筆折讓 `[live]`（2026-11-18）。
 
-**查詢。** `total_amount` 是總計。`tax_amount` 只有 B2B 才會拆出來，和開立時一樣。結果是 `total = total_amount`、`tax = tax_amount`、`sales = total - tax`。
+**查詢。** `total_amount` 是總計。`tax_amount` 只有 B2B 才會拆出來，和開立時一樣。結果是 `total = total_amount`、`tax = tax_amount`、`sales = total - tax`。B2C 和 B2B 的兩個總額都是 JSON 數字 `[live]`，所以 adapter 要求它們是整數。缺少，或不是整數時，丟出 `ProviderError`。品項的數字可以有小數，缺少時讀成 `nil`。
 
 ### 4.4 狀態
 

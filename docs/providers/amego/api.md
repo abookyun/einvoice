@@ -309,7 +309,7 @@ Item amounts keep 7 decimals unless `DetailAmountRound` is `1` `[doc]`.
 
 `UnitPrice` is the line's `net_amount` over its quantity, rounded to 7 decimal places. So `UnitPrice × Quantity` can miss `Amount` by that rounding: 94 over 3 is `31.3333333`. Amego accepted that allowance `[live]` (2026-11-18).
 
-**Query.** `total_amount` is the total. `tax_amount` is only split out for B2B, as on issue. The result is `total = total_amount`, `tax = tax_amount`, `sales = total - tax`.
+**Query.** `total_amount` is the total. `tax_amount` is only split out for B2B, as on issue. The result is `total = total_amount`, `tax = tax_amount`, `sales = total - tax`. Both totals come as JSON numbers for B2C and B2B `[live]`, so the adapter needs them as whole numbers. A missing one, or one that is not a whole number, raises `ProviderError`. Item numbers may have decimals, and a missing one reads as `nil`.
 
 ### 4.4 Status
 

@@ -208,7 +208,7 @@ class FakeAmego
         { "invoice_type" => a["voided"] ? "D0501" : "D0401", "allowance_number" => number,
           "allowance_date" => a["date"] }
       end
-    }
+    }.merge(invoice.fetch("report", {}))
   end
 
   # Amego answers with JSON numbers.

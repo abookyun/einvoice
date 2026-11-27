@@ -178,9 +178,11 @@ module Einvoice
                                 provider: name, reason: Reason::LOOKUP_FAILED, cause: e)
       end
 
+      # invoice_query sends both totals for B2C and B2B [live], so a missing one
+      # is an error. So is a value that is not a whole number.
       def build_query_result(data)
-        tax = data["tax_amount"].to_i
-        total = data["total_amount"].to_i
+        tax = Number.response_integer!(data["tax_amount"], field: "tax_amount", provider: name, raw: data)
+        total = Number.response_integer!(data["total_amount"], field: "total_amount", provider: name, raw: data)
         items = Array(data["product_item"]).map { |row| build_item(row) }
         QueryInvoiceResult.new(
           invoice_number: data["invoice_number"].to_s,
@@ -229,19 +231,18 @@ module Einvoice
       def build_item(row)
         InvoiceItem.new(
           description: row["description"].to_s,
-          quantity: numeric(row["quantity"]),
-          unit_price: numeric(row["unit_price"]),
-          amount: numeric(row["amount"]),
+          quantity: item_number(row, "quantity"),
+          unit_price: item_number(row, "unit_price"),
+          amount: item_number(row, "amount"),
           unit: presence(row["unit"]),
           tax_type: Payload::TAX_TYPE.invert[row["tax_type"].to_s],
           remark: presence(row["remark"])
         )
       end
 
-      # Keep whole numbers integral.
-      def numeric(value)
-        rational = value.to_s.to_r
-        rational.denominator == 1 ? rational.to_i : rational.to_f
+      # A missing item number is nil, not 0.
+      def item_number(row, field)
+        Number.response_plain(row[field], field: "product_item #{field}", provider: name, raw: row)
       end
 
       def presence(value)
