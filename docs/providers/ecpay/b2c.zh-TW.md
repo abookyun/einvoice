@@ -206,7 +206,7 @@ adapter 另外對應了兩個檢查：`/B2CInvoice/CheckBarcode`（手機條碼�
 | `amount.total_amount` | `SalesAmount` | 見 4.3 |
 | `tax_rate` | （無） | ECPay 依 `TaxType` 決定稅率。應稅發票的稅率不是 `0.05` 時，丟出 `UnsupportedError`。`SPECIAL` 用 `special_tax_type` |
 | `customs_clearance_mark` | `ClearanceMark` | 有零稅率品項時送出。這時 core 會要求必填 |
-| `zero_tax_rate_reason` | `ZeroTaxRateReason` | `71` 到 `79`。有給而且有零稅率品項時送出。自 2026-01-01 起，`TaxType` 為 `2` 和 `9` 時 ECPay 要求必填，但也可以在後台設定，所以 adapter 無法檢查 |
+| `zero_tax_rate_reason` | `ZeroTaxRateReason` | `71` 到 `79`。有零稅率品項時送出。這時 core 會要求必填，和 MIG 一樣。自 2026-01-01 起，`TaxType` 為 `2` 和 `9` 時 ECPay 要求必填，除非在後台設定 |
 | `remark` | `InvoiceRemark` | |
 | `items[]` | `Items` | 見下方 |
 | `currency` | （無） | 不是新台幣時丟出 `UnsupportedError` |

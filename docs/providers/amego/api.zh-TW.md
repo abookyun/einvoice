@@ -201,7 +201,7 @@ Amego 對實際送出的字串計算簽章。JSON 的排版也是輸入的一部
 | `price_mode` | `DetailVat` | `TAX_EXCLUSIVE` 為 `0`，否則為 `1`。`0` 只能用在 B2B：B2C 用 `TAX_EXCLUSIVE` 會丟出 `UnsupportedError` |
 | `amount` | `SalesAmount`、`FreeTaxSalesAmount`、`ZeroTaxSalesAmount`、`TaxAmount`、`TotalAmount` | 從品項計算。見 4.3 |
 | `customs_clearance_mark` | `CustomsClearanceMark` | `1` 或 `2`。有零稅率品項時送出。這時 core 會要求必填 |
-| `zero_tax_rate_reason` | `ZeroTaxRateReason` | `71` 到 `79`。有零稅率品項時送出。這時 adapter 會要求必填：`ValidationError` |
+| `zero_tax_rate_reason` | `ZeroTaxRateReason` | `71` 到 `79`。有零稅率品項時送出。這時 core 會要求必填，和 MIG 一樣 |
 | `items[]` | `ProductItem` | `description` → `Description`（最多 256）、`quantity` → `Quantity`、`unit` → `Unit`、`unit_price` → `UnitPrice`、`amount` → `Amount`、`remark` → `Remark`、`tax_type` → `TaxType`（品項的課稅別，沒有時用發票的） |
 | `currency` | （無） | 不是新台幣時丟出 `UnsupportedError`（見第 7 節） |
 | `category` | （無） | 和 core 一樣，用來判斷是否為 B2B |

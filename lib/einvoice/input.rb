@@ -465,13 +465,18 @@ module Einvoice
       code
     end
 
-    # The MIG requires CustomsClearanceMark on a zero-rated invoice. It requires
-    # ZeroTaxRateReason too, but ECPay lets a merchant set the reason in its
-    # back office, so the core does not ask for it. Amego asks for it itself.
+    # The MIG requires CustomsClearanceMark and ZeroTaxRateReason on a
+    # zero-rated invoice [mig 表 15-3]. ECPay can take the reason from its back
+    # office, but the reason goes to the MOF in the end, so the caller gives it.
     def check_zero_rated!(parsed, provider)
-      return unless parsed.zero_rated? && parsed.customs_clearance_mark.nil?
+      return unless parsed.zero_rated?
 
-      fail!("a zero-rated invoice needs customs_clearance_mark (1 or 2)", provider)
+      if parsed.customs_clearance_mark.nil?
+        fail!("a zero-rated invoice needs customs_clearance_mark (1 or 2)", provider)
+      end
+      return unless parsed.zero_tax_rate_reason.nil?
+
+      fail!("a zero-rated invoice needs zero_tax_rate_reason (71 to 79)", provider)
     end
 
     def reason!(reason, provider)

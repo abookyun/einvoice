@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Ruby 3.3 or newer is required.** Ruby 3.2 reached its end of life in March 2026. 2.0.0.alpha2 still runs on 3.2.
 - **An allowance item amount has to be whole TWD.** MIG G0401 wants each item amount without tax as an integer, and the line tax is an integer too. The core used to take 7 decimal places here, as on an invoice, and split 10.5 into 9.5 and a tax of 1. Quantity and unit price may still have decimals.
 - **A taxable line takes the general rate 0.05 only.** The law sets the general rate at 5% to 10% (營業稅法第 10 條), and 0.05 is the only MIG rate in that range. The other MIG rates are for special tax. Every adapter refused another rate already, but the core and `MockProvider` took it.
+- **A zero-rated invoice needs `zero_tax_rate_reason`.** The MIG requires it with `customs_clearance_mark` (F0401). The core did not ask for it, because ECPay can take it from its back office. The reason goes to the MOF in the end, so the caller now gives it at every provider.
 
 ### Removed
 - **`TaxBreakdown::Line#net_unit_price`.** No adapter used it. The adapters that need a price without tax (Amego allowances, ezPay) take the line amount over the quantity instead, because the unit price can miss the amount by the rounding of the line tax.

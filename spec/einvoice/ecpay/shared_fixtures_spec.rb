@@ -11,8 +11,9 @@ require "date"
 # invoice is an InvoiceReference, not invoiceNumber with
 # providerOptions.invoiceDate. The amounts differ too: the TypeScript inputs
 # give tax 0 with the tax inside the total, and the Ruby core wants the tax
-# apart for a B2B invoice (F0401) and for an allowance (G0401). Only the input is
-# translated. The wire data and the error classes are compared as they are.
+# apart for a B2B invoice (F0401) and for an allowance (G0401). A zero-rated
+# invoice also needs a zero tax rate reason in Ruby (F0401), and the TypeScript
+# inputs have none. Only the input is translated. The wire data and the error classes are compared as they are.
 RSpec.describe "ECPay against the shared fixtures" do
   dir = File.expand_path("../../fixtures/shared/ecpay", __dir__)
   load_cases = ->(name) { JSON.parse(File.read(File.join(dir, "#{name}.json")))["cases"] }
@@ -51,6 +52,7 @@ RSpec.describe "ECPay against the shared fixtures" do
       # The clearance mark is a unified field in Ruby, not a provider option.
       mark = options.delete("clearance_mark")
       input["customs_clearance_mark"] = mark if mark
+      input["zero_tax_rate_reason"] = "71" if input["tax_type"] == "ZERO_RATED"
       input.merge("provider_options" => options)
     when "void"
       { "invoice" => invoice_reference(input, options), "reason" => input["reason"], "provider_options" => options }

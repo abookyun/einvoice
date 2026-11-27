@@ -63,7 +63,7 @@ RSpec.describe Einvoice::Tradevan::DefaultAPI::Payload do
         { description: "C", quantity: 1, unit_price: 20, amount: 20, tax_type: "ZERO_RATED" }
       ]
       data = build(issue_input(items: items, amount: { sales_amount: 100, tax_amount: 0, total_amount: 100 },
-                               customs_clearance_mark: "1"))
+                               customs_clearance_mark: "1", zero_tax_rate_reason: "71"))
 
       expect(data["itemList"].map { |row| row.values_at("serialNumber", "taxType") })
         .to eq([%w[0001 T], %w[0002 O], %w[0003 Z]])

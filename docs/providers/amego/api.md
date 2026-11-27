@@ -199,7 +199,7 @@ Each call sends one entry, also to the array endpoints (2.3).
 | `price_mode` | `DetailVat` | `TAX_EXCLUSIVE` `0`, else `1`. `0` only for B2B: B2C with `TAX_EXCLUSIVE` is an `UnsupportedError` |
 | `amount` | `SalesAmount`, `FreeTaxSalesAmount`, `ZeroTaxSalesAmount`, `TaxAmount`, `TotalAmount` | Computed from the items. See 4.3 |
 | `customs_clearance_mark` | `CustomsClearanceMark` | `1` or `2`. Sent when a zero rated item is present. The core requires it then |
-| `zero_tax_rate_reason` | `ZeroTaxRateReason` | `71` to `79`. Sent when a zero rated item is present. The adapter requires it then: `ValidationError` |
+| `zero_tax_rate_reason` | `ZeroTaxRateReason` | `71` to `79`. Sent when a zero rated item is present. The core requires it then, as the MIG does |
 | `items[]` | `ProductItem` | `description` → `Description` (max 256), `quantity` → `Quantity`, `unit` → `Unit`, `unit_price` → `UnitPrice`, `amount` → `Amount`, `remark` → `Remark`, `tax_type` → `TaxType` (the item's, else the invoice's) |
 | `currency` | (none) | Not TWD: `UnsupportedError` (see 7) |
 | `category` | (none) | Decides B2B, as in the core |

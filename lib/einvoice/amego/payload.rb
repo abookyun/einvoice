@@ -131,11 +131,6 @@ module Einvoice
         unsupported!("Amego takes tax-exclusive prices only for a B2B invoice") if exclusive && !b2b
         refuse_special!(types)
         check_rate!(parsed.tax_rate)
-        # The core asks for the clearance mark. The MIG asks for the reason too,
-        # and so does Amego.
-        return unless parsed.zero_rated? && parsed.zero_tax_rate_reason.nil?
-
-        invalid!("a zero-rated invoice needs zero_tax_rate_reason (71 to 79)")
       end
 
       def refuse_special!(types)

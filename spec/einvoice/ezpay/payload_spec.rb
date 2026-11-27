@@ -65,7 +65,7 @@ RSpec.describe Einvoice::EzPay::Payload do
                            { description: "免稅", quantity: 1, unit_price: 50, amount: 50, tax_type: "TAX_FREE" },
                            { description: "零稅", quantity: 1, unit_price: 20, amount: 20, tax_type: "ZERO_RATED" }],
                    amount: { sales_amount: 175, tax_amount: 0, total_amount: 175 },
-                   customs_clearance_mark: 1)
+                   customs_clearance_mark: 1, zero_tax_rate_reason: 71)
       expect(data).to include("TaxType" => "9", "TaxRate" => "5", "ItemTaxType" => "1|3|2",
                               "AmtSales" => 100, "AmtFree" => 50, "AmtZero" => 20,
                               "Amt" => 170, "TaxAmt" => 5, "TotalAmt" => 175, "CustomsClearance" => "1")

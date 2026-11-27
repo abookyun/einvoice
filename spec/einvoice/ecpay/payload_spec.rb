@@ -54,8 +54,10 @@ RSpec.describe Einvoice::ECPay::Payload do
     it "refuses a mixed payload with a zero-rated item whose mark was cleared" do
       items = [{ description: "a", quantity: 1, unit_price: 50, amount: 50, tax_type: "TAXABLE" },
                { description: "b", quantity: 1, unit_price: 50, amount: 50, tax_type: "ZERO_RATED" }]
-      expect { build(items: items, customs_clearance_mark: "1", provider_options: { data: { "ClearanceMark" => "" } }) }
-        .to raise_error(Einvoice::ValidationError, /ClearanceMark is required for a zero-rated item/)
+      expect do
+        build(items: items, customs_clearance_mark: "1", zero_tax_rate_reason: "71",
+              provider_options: { data: { "ClearanceMark" => "" } })
+      end.to raise_error(Einvoice::ValidationError, /ClearanceMark is required for a zero-rated item/)
     end
 
     it "refuses to print without somewhere to send the paper" do
@@ -111,20 +113,18 @@ RSpec.describe Einvoice::ECPay::Payload do
     end
 
     # The core asks for the mark. The reason may come from ECPay's back office.
-    it "sends the clearance mark of a zero-rated invoice, and the reason when given" do
-      payload = build(tax_type: "ZERO_RATED", customs_clearance_mark: "2")
-      expect(payload).to include("TaxType" => "2", "ClearanceMark" => "2")
-      expect(payload).not_to have_key("ZeroTaxRateReason")
-
+    it "sends the clearance mark and the reason of a zero-rated invoice" do
       payload = build(tax_type: "ZERO_RATED", customs_clearance_mark: 1, zero_tax_rate_reason: 71)
-      expect(payload).to include("ClearanceMark" => "1", "ZeroTaxRateReason" => "71")
+      expect(payload).to include("TaxType" => "2", "ClearanceMark" => "1", "ZeroTaxRateReason" => "71")
     end
 
     it "sends the clearance mark when a zero-rated item is mixed in, and leaves it out otherwise" do
       items = [{ description: "a", quantity: 1, unit_price: 50, amount: 50, tax_type: "TAXABLE" },
                { description: "b", quantity: 1, unit_price: 50, amount: 50, tax_type: "ZERO_RATED" }]
-      expect(build(items: items, customs_clearance_mark: "1")).to include("TaxType" => "9", "ClearanceMark" => "1")
-      expect(build(customs_clearance_mark: "1")).not_to have_key("ClearanceMark")
+      expect(build(items: items, customs_clearance_mark: "1", zero_tax_rate_reason: "71"))
+        .to include("TaxType" => "9", "ClearanceMark" => "1", "ZeroTaxRateReason" => "71")
+      expect(build(customs_clearance_mark: "1", zero_tax_rate_reason: "71")).not_to include("ClearanceMark",
+                                                                                         "ZeroTaxRateReason")
     end
   end
 

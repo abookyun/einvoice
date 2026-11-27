@@ -204,7 +204,7 @@ All `provider_options` keys are strings or symbols.
 | `amount.total_amount` | `SalesAmount` | See 4.3 |
 | `tax_rate` | (none) | ECPay fixes the rate by `TaxType`. A taxable invoice with a rate other than `0.05` raises `UnsupportedError`. `SPECIAL` uses `special_tax_type` |
 | `customs_clearance_mark` | `ClearanceMark` | Sent when a zero rated item is present. The core requires it then |
-| `zero_tax_rate_reason` | `ZeroTaxRateReason` | `71` to `79`. Sent when given and a zero rated item is present. ECPay requires it for `TaxType` `2` and `9` from 2026-01-01, unless it is set in the back office, so the adapter cannot check it |
+| `zero_tax_rate_reason` | `ZeroTaxRateReason` | `71` to `79`. Sent when a zero rated item is present. The core requires it then, as the MIG does. ECPay requires it for `TaxType` `2` and `9` from 2026-01-01, unless it is set in the back office |
 | `remark` | `InvoiceRemark` | |
 | `items[]` | `Items` | See below |
 | `currency` | (none) | Not TWD: `UnsupportedError` |

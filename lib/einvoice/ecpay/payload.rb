@@ -66,7 +66,7 @@ module Einvoice
         # The core asks for the clearance mark on a zero-rated invoice. ECPay
         # takes the reason from its back office when it is not sent.
         data["ClearanceMark"] = parsed.customs_clearance_mark if parsed.zero_rated?
-        data["ZeroTaxRateReason"] = parsed.zero_tax_rate_reason if parsed.zero_rated? && parsed.zero_tax_rate_reason
+        data["ZeroTaxRateReason"] = parsed.zero_tax_rate_reason if parsed.zero_rated?
         # 特種稅額 details the unified model has no field for.
         data["SpecialTaxType"] = options["special_tax_type"] if options.key?("special_tax_type")
         # Last-resort escape hatch for fields this mapper does not model.
