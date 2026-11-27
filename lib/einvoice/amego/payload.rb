@@ -51,7 +51,7 @@ module Einvoice
         options = string_keys(parsed.provider_options)
         types = parsed.items.map { |item| item.tax_type || parsed.tax_type }
         check_issue!(parsed, types, b2b, exclusive)
-        breakdown = parsed.tax_breakdown(provider: Client::PROVIDER)
+        breakdown = parsed.tax_breakdown
 
         data = {
           "OrderId" => parsed.order_id.to_s,
@@ -90,7 +90,7 @@ module Einvoice
         # Amego sends allowance_id as the MIG AllowanceNumber. Other providers
         # number an allowance themselves, so this limit is Amego's.
         max!(number, MAX_ALLOWANCE_NUMBER, "allowance_id")
-        breakdown = parsed.tax_breakdown(provider: Client::PROVIDER)
+        breakdown = parsed.tax_breakdown
         refuse_special!(breakdown.lines.map(&:tax_type))
         check_rate!(parsed.tax_rate)
         invoice_date = ymd(original[:invoice_datetime])

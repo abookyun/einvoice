@@ -41,7 +41,7 @@ module Einvoice
         mixed = types.uniq.size > 1
         check_issue!(parsed, b2b, types, mixed)
 
-        breakdown = parsed.tax_breakdown(provider: Client::PROVIDER)
+        breakdown = parsed.tax_breakdown
 
         fields = {
           "MerchantOrderNo" => parsed.order_id.to_s,
@@ -77,7 +77,7 @@ module Einvoice
       def allowance(parsed, original)
         options = string_keys(parsed.provider_options)
         check_rate!(parsed.tax_rate)
-        breakdown = parsed.tax_breakdown(provider: Client::PROVIDER)
+        breakdown = parsed.tax_breakdown
         refuse_special!(breakdown.lines.map(&:tax_type))
 
         fields = { "InvoiceNo" => parsed.invoice.number.to_s, "MerchantOrderNo" => original[:order_id].to_s }

@@ -96,7 +96,7 @@ module Einvoice
       # The +Items+ of an Allowance. ECPay wants tax-included prices and amounts,
       # which the core's breakdown has.
       def allowance_items(parsed)
-        lines = parsed.tax_breakdown(provider: Client::PROVIDER).lines
+        lines = parsed.tax_breakdown.lines
         items(parsed.items, parsed.tax_type).zip(lines).map do |row, line|
           row.merge("ItemPrice" => line.gross_unit_price, "ItemTaxType" => TAX_TYPE.fetch(line.tax_type),
                     "ItemAmount" => line.gross_amount)

@@ -184,7 +184,7 @@ module Einvoice
     # Either way the tax is round(taxable sales × tax_rate), so the same input
     # gets the same tax at every provider.
     def check_issue_amount!(input, provider)
-      breakdown = input.tax_breakdown(provider: provider)
+      breakdown = input.tax_breakdown
       amount = input.amount
       check_total!(amount, breakdown, provider)
       if input.resolved_category == InvoiceCategory::B2B
@@ -199,7 +199,7 @@ module Einvoice
     # the same rules that check a given one: F0401 for an invoice, G0401 for an
     # allowance.
     def issue_amount(input, provider)
-      breakdown = input.tax_breakdown(provider: provider)
+      breakdown = input.tax_breakdown
       total = breakdown.total_amount
       tax = input.resolved_category == InvoiceCategory::B2B ? breakdown.tax_amount : 0
       totals = { sales_amount: total - tax, tax_amount: tax, total_amount: total }
@@ -212,14 +212,14 @@ module Einvoice
     end
 
     def allowance_amount(input, provider)
-      breakdown = input.tax_breakdown(provider: provider)
+      breakdown = input.tax_breakdown
       AmountSummary.new(sales_amount: breakdown.total_amount - breakdown.tax_amount,
                         tax_amount: breakdown.tax_amount, total_amount: breakdown.total_amount)
     end
 
     # An allowance follows G0401: sales_amount excludes tax.
     def check_allowance_amount!(input, provider)
-      breakdown = input.tax_breakdown(provider: provider)
+      breakdown = input.tax_breakdown
       check_total!(input.amount, breakdown, provider)
       check_tax!(input.amount, breakdown, input.tax_rate, provider)
     end

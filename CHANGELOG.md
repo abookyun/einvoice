@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Removed
 - **`TaxBreakdown::Line#net_unit_price`.** No adapter used it. The adapters that need a price without tax (Amego allowances, ezPay) take the line amount over the quantity instead, because the unit price can miss the amount by the rounding of the line tax.
+- **The `provider:` keyword of `#tax_breakdown`.** The core checks the input before it computes the breakdown, so the breakdown raises no error and has no use for a provider name. Call `input.tax_breakdown` with no arguments.
 
 ## [2.0.0.alpha2] - 2026-11-20
 

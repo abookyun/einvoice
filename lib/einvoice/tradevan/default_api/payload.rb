@@ -30,7 +30,7 @@ module Einvoice
         def issue(parsed, settings, now)
           types = parsed.items.map { |item| item.tax_type || parsed.tax_type }
           check_tax!(types, parsed.tax_rate)
-          breakdown = parsed.tax_breakdown(provider: Client::PROVIDER)
+          breakdown = parsed.tax_breakdown
           check_total!(breakdown)
           sale = sale_identifier(settings, parsed.order_id)
 
@@ -63,7 +63,7 @@ module Einvoice
         # +issueData+ for type +A+ (a new allowance). +sale+ and +invoice_date+
         # are the original invoice's (docs, section 4.1). +today+ is a Date.
         def allowance(parsed, settings, sale:, invoice_date:, today:)
-          breakdown = parsed.tax_breakdown(provider: Client::PROVIDER)
+          breakdown = parsed.tax_breakdown
           check_tax!(breakdown.lines.map(&:tax_type), parsed.tax_rate)
           amount = parsed.amount
           header(settings).merge(
