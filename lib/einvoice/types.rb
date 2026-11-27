@@ -115,6 +115,12 @@ module Einvoice
   # {Input} enforces it on the way in, and both the adapters and
   # {MOF::DonationCodes} refer to it rather than restating the pattern.
   #
+  # F0401 NPOBAN also takes the recipient's 統一編號 [mig 表 15-3]. A recipient
+  # is always a 受捐贈機關或團體 that has registered on the MOF platform
+  # (電子發票實施作業要點第 2 點), not any company. At the time of sale the
+  # buyer gives a 愛心碼 (第 22 點), so the core takes that form only. ECPay and
+  # ezPay take 3 to 7 digits only too.
+  #
   # Assigned here rather than inside a +Data.define+ block, where a constant
   # would land in +Einvoice+ instead of on this class — the block is evaluated
   # with the enclosing lexical scope, so +Donation::CODE_FORMAT+ would not exist.
