@@ -216,9 +216,11 @@ module Einvoice
                                    provider: name)
       end
 
+      # GetIssue always sends both totals [doc 7923] [live], so a missing one is
+      # an error. So is a value that is not a whole number.
       def build_query_result(result, reference)
-        total = result["IIS_Sales_Amount"].to_i
-        tax = result["IIS_Tax_Amount"].to_i
+        total = amount!(result, "IIS_Sales_Amount")
+        tax = amount!(result, "IIS_Tax_Amount")
         items = build_items(result["Items"])
         tax_type = items.empty? ? nil : TaxType.of(items, nil)
 
@@ -269,9 +271,9 @@ module Einvoice
         Array(rows).map do |row|
           InvoiceItem.new(
             description: row["ItemName"].to_s,
-            quantity: numeric(row["ItemCount"]),
-            unit_price: numeric(row["ItemPrice"]),
-            amount: numeric(row["ItemAmount"]),
+            quantity: item_number(row, "ItemCount"),
+            unit_price: item_number(row, "ItemPrice"),
+            amount: item_number(row, "ItemAmount"),
             unit: presence(row["ItemWord"]),
             tax_type: TAX_CODE_TO_TYPE[row["ItemTaxType"].to_s],
             remark: presence(row["ItemRemark"])
@@ -287,17 +289,21 @@ module Einvoice
         return nil if result["IIS_Issue_Status"].to_s == "0"
         return InvoiceStatus::VOIDED if result["IIS_Invalid_Status"].to_s == "1"
 
-        sales = result["IIS_Sales_Amount"].to_i
-        remaining = result.fetch("IIS_Remain_Allowance_Amt", sales).to_i
+        sales = amount!(result, "IIS_Sales_Amount")
+        remaining = amount!(result, "IIS_Remain_Allowance_Amt")
         return InvoiceStatus::ALLOWANCE if sales.positive? && remaining < sales
 
         InvoiceStatus::ISSUED
       end
 
-      # ECPay returns amounts as JSON numbers; keep integers integral.
-      def numeric(value)
-        float = value.to_f
-        float == float.to_i ? float.to_i : float
+      def amount!(result, field)
+        Number.response_integer!(result[field], field: field, provider: name, raw: result)
+      end
+
+      # ECPay returns item numbers as JSON numbers, such as 2.0. A missing one
+      # is nil, not 0.
+      def item_number(row, field)
+        Number.response_plain(row[field], field: "Items #{field}", provider: name, raw: row)
       end
 
       def presence(value, placeholder: nil)

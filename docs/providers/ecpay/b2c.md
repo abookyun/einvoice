@@ -319,6 +319,7 @@ The unified rules are in [the unified model](../README.md#the-unified-model).
 
 - `IIS_Sales_Amount` is the total with tax. `IIS_Tax_Amount` is only filled for B2B. For B2C it is `0` `[doc 7923]` `[live]`.
 - The result is `total = IIS_Sales_Amount`, `tax = IIS_Tax_Amount`, `sales = total - tax`. A B2C invoice reads back as `tax 0`, as F0401 shows it to a consumer.
+- `IIS_Sales_Amount`, `IIS_Tax_Amount` and `IIS_Remain_Allowance_Amt` come as JSON numbers in every recorded response: B2C, B2B, voided and after an allowance `[live]`. So the adapter needs all three as whole numbers. A missing one, or one that is not a whole number, raises `ProviderError`. Item numbers come as numbers such as `2.0`. A missing one reads as `nil`.
 
 ### 4.4 Status
 

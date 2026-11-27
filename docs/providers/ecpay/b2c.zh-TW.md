@@ -321,6 +321,7 @@ unified 的規則見 [unified model](../README.zh-TW.md#unified-model)。
 
 - `IIS_Sales_Amount` 是含稅總計。`IIS_Tax_Amount` 只有 B2B 才有值，B2C 為 `0` `[doc 7923]` `[live]`。
 - 結果是 `total = IIS_Sales_Amount`、`tax = IIS_Tax_Amount`、`sales = total - tax`。B2C 發票讀回來時稅額為 `0`，和 F0401 給消費者看的格式一致。
+- 所有錄下來的回應裡（B2C、B2B、作廢、折讓後），`IIS_Sales_Amount`、`IIS_Tax_Amount` 和 `IIS_Remain_Allowance_Amt` 都是 JSON 數字 `[live]`。所以 adapter 要求這三個欄位都是整數。缺少，或不是整數時，丟出 `ProviderError`。品項的數字是 `2.0` 這類數字，缺少時讀成 `nil`。
 
 ### 4.4 狀態
 

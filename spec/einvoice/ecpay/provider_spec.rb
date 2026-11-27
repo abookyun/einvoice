@@ -112,6 +112,30 @@ RSpec.describe Einvoice::ECPay::Provider do
   end
 
   describe "#query" do
+    # GetIssue always sends these [doc 7923] [live]. A bad one used to read as
+    # 0 or lose its decimals, and could turn the status around.
+    it "raises ProviderError for a total that is missing or not a whole number" do
+      issued = provider.issue(issue_input)
+      [["IIS_Sales_Amount", "abc"], ["IIS_Sales_Amount", 99.6], ["IIS_Tax_Amount", nil],
+       ["IIS_Remain_Allowance_Amt", nil]].each do |field, bad|
+        ecpay.report_fields!(issued.invoice_number, field => bad)
+        expect { provider.query(invoice: issued.reference) }
+          .to raise_error(Einvoice::ProviderError, /ecpay response has (no|a) #{field}/)
+      end
+    end
+
+    it "raises ProviderError for an item number that is not a number, and reads a missing one as nil" do
+      issued = provider.issue(issue_input)
+      item = { "ItemName" => "咖啡拿鐵", "ItemCount" => 1.0, "ItemPrice" => "x", "ItemAmount" => 100.0 }
+      ecpay.report_fields!(issued.invoice_number, "Items" => [item])
+      expect { provider.query(invoice: issued.reference) }
+        .to raise_error(Einvoice::ProviderError, /Items ItemPrice that is not a number/)
+
+      ecpay.report_fields!(issued.invoice_number, "Items" => [item.merge("ItemPrice" => nil)])
+      expect(provider.query(invoice: issued.reference).items.first)
+        .to have_attributes(quantity: 1, unit_price: nil, amount: 100)
+    end
+
     it "looks up by 自訂編號 when the reference has an order id" do
       provider.issue(issue_input(order_id: "ORDER_Q"))
       result = provider.query(invoice: { order_id: "ORDER_Q" })

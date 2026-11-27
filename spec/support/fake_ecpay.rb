@@ -43,6 +43,12 @@ class FakeECPay
     @invoices.fetch(number)["issued_at"] = ""
   end
 
+  # GetIssue then answers with these fields in place of its own, as a broken
+  # response would. A nil value sends the field as null.
+  def report_fields!(number, fields)
+    @invoices.fetch(number)["report"] = fields
+  end
+
   def initialize
     @invoices = {}
     @by_relate = {}
@@ -143,7 +149,8 @@ class FakeECPay
             "IIS_Issue_Status" => invoice["cancelled"] ? "0" : "1",
             "IIS_Invalid_Status" => invoice["voided"] ? "1" : "0",
             "IIS_Remain_Allowance_Amt" => invoice["remaining"],
-            "Items" => Array(stored["Items"]).map { |item| queried_item(item) })
+            "Items" => Array(stored["Items"]).map { |item| queried_item(item) },
+            **invoice.fetch("report", {}))
   end
 
   # The rate by TaxType, and by SpecialTaxType for special tax (b2c.md 6.3).
