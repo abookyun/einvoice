@@ -319,6 +319,8 @@ adapter 依原發票的買方，從 `invoice.buyer_ubn` 決定用哪一種：
 
 **整數。** 品項數量和價格都是整數。unified model 允許小數，所以要在呼叫前檢查。
 
+**結果裡的數字。** 結果裡的總額（`TotalAmt`、`AllowanceAmt`，以及查詢的 `Amt` 和 `TaxAmt`）必須是整數。值不是數字或有小數時，丟出 `ProviderError`。還沒有人對 ezPay 實際跑過這個 adapter，所以沒有實際的回應可以證明總額會不會缺少。缺少的總額讀成 `0`。查詢的三個總額是分開讀的，所以必須相加一致：`Amt + TaxAmt = TotalAmt`，否則 adapter 丟出 `ProviderError`。缺少的品項數字讀成 `nil`。
+
 ### 4.4 狀態
 
 `invoice_search` 回傳 `[inv 八(二)]`：

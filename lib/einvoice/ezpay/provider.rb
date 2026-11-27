@@ -80,7 +80,7 @@ module Einvoice
           invoice_datetime: taipei_time(result["CreateTime"]),
           random_code: result["RandomNum"].to_s,
           order_id: result["MerchantOrderNo"].to_s,
-          total_amount: result["TotalAmt"].to_i,
+          total_amount: amount(result, "TotalAmt"),
           buyer_ubn: parsed.buyer&.ubn,
           tax_type: TaxType.of(parsed.items, parsed.tax_type),
           tax_rate: parsed.tax_rate,
@@ -108,7 +108,7 @@ module Einvoice
           allowance_number: result["AllowanceNo"].to_s,
           invoice_number: result.fetch("InvoiceNumber", parsed.invoice.number).to_s,
           allowance_date: Taipei.today,
-          total_amount: result["AllowanceAmt"].to_i,
+          total_amount: amount(result, "AllowanceAmt"),
           raw: result
         )
       end
@@ -171,8 +171,7 @@ module Einvoice
           random_code: result["RandomNum"].to_s,
           order_id: presence(result["MerchantOrderNo"]),
           status: STATUS[result["InvoiceStatus"].to_s],
-          amount: AmountSummary.new(sales_amount: result["Amt"].to_i, tax_amount: result["TaxAmt"].to_i,
-                                    total_amount: result["TotalAmt"].to_i),
+          amount: query_amount(result),
           buyer: Buyer.new(name: presence(result["BuyerName"]), ubn: presence(result["BuyerUBN"]),
                            email: presence(result["BuyerEmail"]), address: presence(result["BuyerAddress"]),
                            phone: presence(result["BuyerPhone"])),
@@ -206,18 +205,35 @@ module Einvoice
       def build_item(row)
         InvoiceItem.new(
           description: row["ItemName"].to_s,
-          quantity: numeric(row["ItemCount"]),
-          unit_price: numeric(row["ItemPrice"]),
-          amount: numeric(row["ItemAmount"]),
+          quantity: item_number(row, "ItemCount"),
+          unit_price: item_number(row, "ItemPrice"),
+          amount: item_number(row, "ItemAmount"),
           unit: presence(row["ItemWord"]),
           tax_type: Payload::TAX_TYPE.invert[row["ItemTaxType"].to_s],
           remark: nil
         )
       end
 
-      def numeric(value)
-        rational = value.to_s.to_r
-        rational.denominator == 1 ? rational.to_i : rational.to_f
+      # A total as a whole number. Nobody has run the adapter against ezPay,
+      # so no live response shows if a total can be missing. A missing one
+      # reads as 0, as before. A value that is not a whole number is an error.
+      def amount(result, field)
+        Number.response_integer!(result[field], field: field, provider: name, raw: result, if_missing: 0)
+      end
+
+      # ezPay reads the three totals apart, so they can disagree. A result
+      # where sales and tax do not add up to the total is not a MIG invoice.
+      def query_amount(result)
+        sales, tax, total = %w[Amt TaxAmt TotalAmt].map { |field| amount(result, field) }
+        return AmountSummary.new(sales_amount: sales, tax_amount: tax, total_amount: total) if sales + tax == total
+
+        raise ProviderError.new("the ezpay response has Amt #{sales} and TaxAmt #{tax}, " \
+                                "which do not add up to TotalAmt #{total}", provider: name, raw: result)
+      end
+
+      # A missing item number is nil, not 0.
+      def item_number(row, field)
+        Number.response_plain(row[field], field: "ItemDetail #{field}", provider: name, raw: row)
       end
 
       def presence(value)

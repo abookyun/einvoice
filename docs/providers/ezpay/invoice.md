@@ -317,6 +317,8 @@ The adapter picks the form by the buyer of the original invoice, from `invoice.b
 
 **Integers.** Item counts and prices are integers. The unified model allows decimals, so check before the call.
 
+**Numbers in a result.** The totals in a result (`TotalAmt`, `AllowanceAmt`, and `Amt` and `TaxAmt` in a query) have to be whole numbers. A value that is not a number, or has decimals, raises `ProviderError`. Nobody has run the adapter against ezPay, so no live response shows if a total can be missing. A missing total reads as `0`. A query reads its three totals apart, so they have to add up: `Amt + TaxAmt = TotalAmt`, or the adapter raises `ProviderError`. A missing item number reads as `nil`.
+
 ### 4.4 Status
 
 `invoice_search` returns `[inv 八(二)]`:

@@ -36,7 +36,7 @@ RSpec.describe Einvoice::EzPay::Provider, "adapter details" do
   # A search result with a valid CheckCode.
   def search_reply(result)
     result = { "InvoiceTransNo" => "1", "MerchantID" => "3502275", "MerchantOrderNo" => "O1",
-               "RandomNum" => "1234", "TotalAmt" => "100" }.merge(result)
+               "RandomNum" => "1234", "Amt" => "95", "TaxAmt" => "5", "TotalAmt" => "100" }.merge(result)
     result["CheckCode"] = Einvoice::EzPay::Crypto.check_code(result, FakeEzPay::HASH_KEY, FakeEzPay::HASH_IV)
     stub_request(:post, "#{FakeEzPay::BASE_URL}/Api/invoice_search")
       .to_return(body: JSON.generate("Status" => "SUCCESS", "Result" => JSON.generate(result)))
@@ -116,6 +116,32 @@ RSpec.describe Einvoice::EzPay::Provider, "adapter details" do
     it "refuses a query by order id" do
       expect { provider.query({ invoice: { order_id: "ORDER_1", total_amount: 100 } }) }
         .to raise_error(Einvoice::UnsupportedError)
+    end
+
+    # Nobody has run the adapter against ezPay, so a missing total reads as 0.
+    # A value that is not a whole number is an error, and so are totals that
+    # do not add up.
+    it "raises ProviderError for a total that is not a whole number, or totals that do not add up" do
+      input = { invoice: { number: "AB1", random_code: "1234" } }
+      [{ "Amt" => "abc" }, { "TotalAmt" => "99.6" }, { "TaxAmt" => "" }].each do |bad|
+        search_reply(bad)
+        expect { provider.query(input) }.to raise_error(Einvoice::ProviderError, /ezpay response has/)
+      end
+
+      search_reply("Amt" => "100", "TaxAmt" => "")
+      expect(provider.query(input).amount).to eq(Einvoice::AmountSummary.new(sales_amount: 100, tax_amount: 0,
+                                                                              total_amount: 100))
+    end
+
+    it "raises ProviderError for an item number that is not a number, and reads a missing one as nil" do
+      input = { invoice: { number: "AB1", random_code: "1234" } }
+      item = { "ItemName" => "a", "ItemCount" => 1, "ItemPrice" => "x", "ItemAmount" => 100 }
+      search_reply("ItemDetail" => [item])
+      expect { provider.query(input) }
+        .to raise_error(Einvoice::ProviderError, /ItemDetail ItemPrice that is not a number/)
+
+      search_reply("ItemDetail" => [item.merge("ItemPrice" => nil)])
+      expect(provider.query(input).items.first).to have_attributes(quantity: 1, unit_price: nil, amount: 100)
     end
 
     it "reads ItemDetail as an array or as nothing, and refuses one that is not JSON" do
