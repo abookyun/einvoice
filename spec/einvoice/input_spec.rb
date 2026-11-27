@@ -400,6 +400,14 @@ RSpec.describe Einvoice::Input do
       expect(input.tax_breakdown.lines.first.gross_unit_price).to eq(99.75)
     end
 
+    # The MIG allows 7 decimal places in a unit price. 33.3333333 with 5% is
+    # 34.999999965, which rounds to 35.
+    it "rounds the unit price with tax to 7 decimal places" do
+      input = allowance([item(100, quantity: 3, unit_price: 33.3333333)],
+                        { sales_amount: 100, tax_amount: 5, total_amount: 105 }, price_mode: "TAX_EXCLUSIVE")
+      expect(input.tax_breakdown.lines.first.gross_unit_price).to eql(35)
+    end
+
     it "adds tax to the unit price of a taxed line only" do
       mixed = Einvoice::InvoiceReference.new(number: "JU1", tax_type: :mixed, tax_rate: Rational(5, 100))
       items = [item(40, tax_type: "TAXABLE"), item(30, tax_type: "TAX_FREE")]
