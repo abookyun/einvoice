@@ -6,6 +6,9 @@ module Einvoice
   module Number
     DECIMAL_PLACES = 7
     DECIMAL = /\A-?\d+(\.\d+)?\z/
+    # The default of +if_missing+: the value is required.
+    REQUIRED = Object.new.freeze
+    private_constant :REQUIRED
 
     module_function
 
@@ -42,6 +45,43 @@ module Einvoice
     # as 95 or 47.5 and not as a Rational.
     def plain(value)
       value.denominator == 1 ? value.to_i : value.to_f
+    end
+
+    # --- provider responses ----------------------------------------------------
+    #
+    # A number in a provider's response goes through the same parser as the
+    # input. It is the provider's data, not the caller's, so a value that is not
+    # a number raises ProviderError, with the response in +raw+. Nothing reads
+    # such a value as 0, and nothing cuts off its decimals.
+
+    # A Rational, or nil when the provider sent no value.
+    def response(value, field:, provider:, raw:)
+      return nil if value.nil? || (value.is_a?(String) && value.strip.empty?)
+
+      rational = to_rational(value)
+      return rational unless rational.nil?
+
+      raise ProviderError.new("the #{provider} response has a #{field} that is not a number: #{value.inspect}",
+                              provider: provider, raw: raw)
+    end
+
+    # #response as an Integer or a Float (#plain), or nil when it is missing.
+    # For the numbers of an item, which may have decimals.
+    def response_plain(value, field:, provider:, raw:)
+      rational = response(value, field: field, provider: provider, raw: raw)
+      rational && plain(rational)
+    end
+
+    # A whole number, such as a total. The provider has to send it, unless
+    # +if_missing+ gives the value to use when it does not. Use that only for a
+    # field that no live response shows, and say why where it is used.
+    def response_integer!(value, field:, provider:, raw:, if_missing: REQUIRED)
+      rational = response(value, field: field, provider: provider, raw: raw)
+      return if_missing if rational.nil? && !REQUIRED.equal?(if_missing)
+      return rational.to_i if rational&.denominator == 1
+
+      problem = rational.nil? ? "has no #{field}" : "has a #{field} that is not a whole number: #{value.inspect}"
+      raise ProviderError.new("the #{provider} response #{problem}", provider: provider, raw: raw)
     end
 
     def invalid!(message, provider)

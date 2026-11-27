@@ -300,7 +300,7 @@ unified 的規則見 [unified model](../README.zh-TW.md#unified-model)。
 - core 的 `tax_breakdown` 提供每一列的 `net_amount`、`tax` 和 `gross_amount`（G0401）。adapter 把它們送成 `itemExclude`、`tax` 和 `itemTotal`。
 - 表頭取 `sales_amount`、`tax_amount` 和 `total_amount`。
 
-**查詢。** `exclusiveAmount`、`tax` 和 `total` 直接對應。
+**查詢。** `exclusiveAmount`、`tax` 和 `total` 直接對應，每一個都必須是整數。值不是數字或有小數時，丟出 `ProviderError`。缺少的總額讀成 `0`，因為沒有實際的回應可以證明關貿會不會省略它。品項的數字可以有小數，缺少時讀成 `nil`。
 
 ### 4.4 狀態
 

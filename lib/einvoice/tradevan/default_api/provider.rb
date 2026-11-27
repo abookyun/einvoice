@@ -305,32 +305,19 @@ module Einvoice
           )
         end
 
-        # DEFAULTAPI sends numbers as strings. Keep whole numbers integral. A
-        # missing number is nil, not 0. A value that is not a decimal number,
-        # such as "unavailable" or "5abc", is an error: String#to_r would read
-        # it as 0 or 5, a number that Tradevan did not send.
+        # DEFAULTAPI sends numbers as strings. A missing number is nil, not 0.
+        # A value that is not a decimal number, such as "unavailable" or
+        # "5abc", is an error: String#to_r would read it as 0 or 5, a number
+        # that Tradevan did not send.
         def numeric(row, field)
-          value = row[field].to_s.strip
-          return nil if value.empty?
-
-          rational = decimal!(value, "detailList #{field}", row)
-          rational.denominator == 1 ? rational.to_i : rational.to_f
+          Number.response_plain(row[field], field: "detailList #{field}", provider: name, raw: row)
         end
 
-        # A header total as an Integer. A missing total is 0, as before. A
-        # value that is not a decimal number is an error, as in #numeric.
+        # A header total as an Integer. A missing total is 0: no live response
+        # shows if Tradevan can leave one out (4.3). A total with decimals is an
+        # error, not cut off.
         def total(result, field)
-          value = result[field].to_s.strip
-          return 0 if value.empty?
-
-          decimal!(value, field, result).to_i
-        end
-
-        def decimal!(value, field, raw)
-          return value.to_r if value.match?(Rules::DECIMAL)
-
-          raise ProviderError.new("Tradevan returned a #{field} that is not a number: #{value.inspect}",
-                                  provider: name, raw: raw)
+          Number.response_integer!(result[field], field: field, provider: name, raw: result, if_missing: 0)
         end
 
         def string_keys(hash)

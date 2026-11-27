@@ -381,9 +381,14 @@ RSpec.describe Einvoice::Tradevan::DefaultAPI::Provider do
         .to have_attributes(quantity: 0, unit_price: 0.5, amount: nil)
     end
 
-    it "raises ProviderError for a header total that is not a decimal" do
-      search_reply("total" => "5abc")
-      expect { provider.query({ invoice: "GX38551078" }) }.to raise_error(Einvoice::ProviderError, /total/)
+    it "raises ProviderError for a header total that is not a whole number, and reads a missing one as 0" do
+      %w[5abc 99.6].each do |bad|
+        search_reply("total" => bad)
+        expect { provider.query({ invoice: "GX38551078" }) }.to raise_error(Einvoice::ProviderError, /total/)
+      end
+
+      search_reply("total" => "")
+      expect(provider.query({ invoice: "GX38551078" }).amount.total_amount).to eq(0)
     end
 
     it "reads the rate of a mixed invoice without a taxable line as 0" do

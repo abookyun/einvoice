@@ -298,7 +298,7 @@ The unified rules are in [the unified model](../README.md#the-unified-model).
 - The core's `tax_breakdown` gives each line's `net_amount`, `tax` and `gross_amount` (G0401). The adapter sends them as `itemExclude`, `tax` and `itemTotal`.
 - The header takes `sales_amount`, `tax_amount` and `total_amount`, which the core has checked against the breakdown.
 
-**Query.** `exclusiveAmount`, `tax` and `total` map directly.
+**Query.** `exclusiveAmount`, `tax` and `total` map directly. Each has to be a whole number. A value that is not a number, or has decimals, raises `ProviderError`. A missing total reads as `0`, because no live response shows if Tradevan can leave one out. The numbers of an item may have decimals, and a missing one reads as `nil`.
 
 ### 4.4 Status
 
