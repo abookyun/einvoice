@@ -281,7 +281,7 @@ Result:
 | `status` | See 4.4 |
 | `amount` | See 4.3 |
 | `buyer` | `BuyerName`, `BuyerUBN`, `BuyerAddress`, `BuyerPhone`, `BuyerEmail` |
-| `items` | `ItemDetail` (a JSON string): `ItemName`, `ItemCount`, `ItemWord` (unit), `ItemPrice`, `ItemAmount`, `ItemTaxType` |
+| `items` | `ItemDetail` (a JSON string): `ItemName`, `ItemCount`, `ItemWord` (unit), `ItemPrice`, `ItemAmount`, `ItemTaxType`. An item without `ItemTaxType` takes `tax_type`, unless the invoice is `MIXED` |
 | `tax_type` | `TaxType`. `9` is `MIXED` |
 | `tax_rate` | `TaxRate`, here a fraction such as `0.05000`. A rate that is not a MIG rate is `nil` |
 | `reference` | Built from the fields above, with `TotalAmt` as `total_amount` |

@@ -283,7 +283,7 @@ RespondType=JSON&Version=1.5&TimeStamp=1729000000&MerchantOrderNo=ORDER_1&Status
 | `status` | 見 4.4 |
 | `amount` | 見 4.3 |
 | `buyer` | `BuyerName`、`BuyerUBN`、`BuyerAddress`、`BuyerPhone`、`BuyerEmail` |
-| `items` | `ItemDetail`（JSON 字串）：`ItemName`、`ItemCount`、`ItemWord`（單位）、`ItemPrice`、`ItemAmount`、`ItemTaxType` |
+| `items` | `ItemDetail`（JSON 字串）：`ItemName`、`ItemCount`、`ItemWord`（單位）、`ItemPrice`、`ItemAmount`、`ItemTaxType`。沒有 `ItemTaxType` 的品項使用 `tax_type`，除非發票是 `MIXED` |
 | `tax_type` | `TaxType`。`9` 是 `MIXED` |
 | `tax_rate` | `TaxRate`，這裡是小數，例如 `0.05000`。不是 MIG 稅率時為 `nil` |
 | `reference` | 用上面的欄位組成，`total_amount` 取 `TotalAmt` |

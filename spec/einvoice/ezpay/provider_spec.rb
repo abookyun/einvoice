@@ -82,6 +82,8 @@ RSpec.describe Einvoice::EzPay::Provider, "adapter details" do
   end
 
   describe "#query" do
+    # ezPay sends ItemTaxType on a mixed-tax invoice only, so an item without
+    # it takes the invoice's TaxType.
     it "maps the result back, with the items from ItemDetail" do
       issued = provider.issue(issue_input)
       found = provider.query({ invoice: issued.reference })
@@ -93,7 +95,7 @@ RSpec.describe Einvoice::EzPay::Provider, "adapter details" do
       expect(found.amount).to eq(Einvoice::AmountSummary.new(sales_amount: 95, tax_amount: 5, total_amount: 100))
       expect(found.buyer).to have_attributes(name: "王小明", ubn: nil, email: "b@x.com", address: "台北市", phone: nil)
       expect(found.items).to eq([Einvoice::InvoiceItem.new(description: "商品一", quantity: 2, unit_price: 50,
-                                                           amount: 100, unit: "個", tax_type: nil)])
+                                                           amount: 100, unit: "個", tax_type: :taxable)])
     end
 
     it "reads back the rate of a tax-free invoice as 0" do

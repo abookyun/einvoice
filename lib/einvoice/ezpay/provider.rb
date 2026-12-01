@@ -165,6 +165,8 @@ module Einvoice
       end
 
       def build_query_result(result)
+        tax_type = TAX_TYPE[result["TaxType"].to_s]
+        items = TaxType.fill_items(item_detail(result["ItemDetail"]).map { |row| build_item(row) }, tax_type)
         QueryInvoiceResult.new(
           invoice_number: result["InvoiceNumber"].to_s,
           invoice_datetime: taipei_time(result["CreateTime"]),
@@ -175,8 +177,8 @@ module Einvoice
           buyer: Buyer.new(name: presence(result["BuyerName"]), ubn: presence(result["BuyerUBN"]),
                            email: presence(result["BuyerEmail"]), address: presence(result["BuyerAddress"]),
                            phone: presence(result["BuyerPhone"])),
-          items: item_detail(result["ItemDetail"]).map { |row| build_item(row) },
-          tax_type: TAX_TYPE[result["TaxType"].to_s],
+          items: items,
+          tax_type: tax_type,
           tax_rate: query_rate(result["TaxRate"]),
           raw: result
         )
