@@ -124,6 +124,33 @@ RSpec.describe Einvoice::Amego::Provider, "adapter details" do
         .to have_attributes(quantity: 1, unit_price: nil, amount: 100)
     end
 
+    describe "the tax type of a queried invoice" do
+      def query_with(tax_type, *item_types)
+        issued = provider.issue(issue_input)
+        items = item_types.map do |type|
+          { "description" => "a", "quantity" => 1, "unit_price" => 50, "amount" => 50, "tax_type" => type }
+        end
+        amego.invoice(issued.invoice_number)["report"] = { "tax_type" => tax_type, "product_item" => items }
+        provider.query({ invoice: issued.reference })
+      end
+
+      it "takes the type from tax_type and gives it to the items without one" do
+        found = query_with(1, 1, nil)
+        expect(found.tax_type).to eq(Einvoice::TaxType::TAXABLE)
+        expect(found.items.map(&:tax_type)).to eq(%i[taxable taxable])
+      end
+
+      it "reads 9 as MIXED and keeps the type of each item" do
+        found = query_with(9, 1, nil)
+        expect(found.tax_type).to eq(Einvoice::TaxType::MIXED)
+        expect(found.items.map(&:tax_type)).to eq([:taxable, nil])
+      end
+
+      it "leaves the type unknown when tax_type is not known" do
+        expect(query_with(7, 1).tax_type).to be_nil
+      end
+    end
+
     it "reads a rate that is not a MIG rate as nil" do
       issued = provider.issue(issue_input)
       amego.invoice(issued.invoice_number)["data"]["TaxRate"] = "0.07"

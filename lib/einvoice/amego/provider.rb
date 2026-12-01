@@ -183,7 +183,8 @@ module Einvoice
       def build_query_result(data)
         tax = Number.response_integer!(data["tax_amount"], field: "tax_amount", provider: name, raw: data)
         total = Number.response_integer!(data["total_amount"], field: "total_amount", provider: name, raw: data)
-        items = Array(data["product_item"]).map { |row| build_item(row) }
+        tax_type = INVOICE_TAX_TYPE[data["tax_type"].to_s]
+        items = TaxType.fill_items(Array(data["product_item"]).map { |row| build_item(row) }, tax_type)
         QueryInvoiceResult.new(
           invoice_number: data["invoice_number"].to_s,
           invoice_datetime: taipei_time(data["invoice_date"], data["invoice_time"]),
@@ -193,11 +194,14 @@ module Einvoice
           amount: AmountSummary.new(sales_amount: total - tax, tax_amount: tax, total_amount: total),
           buyer: build_buyer(data),
           items: items,
-          tax_type: items.empty? || items.any? { |item| item.tax_type.nil? } ? nil : TaxType.of(items, nil),
+          tax_type: tax_type,
           tax_rate: query_rate(data["tax_rate"]),
           raw: data
         )
       end
+
+      # invoice_query +tax_type+ → unified 課稅別. 9 is mixed.
+      INVOICE_TAX_TYPE = Payload::TAX_TYPE.invert.merge(Payload::MIXED_TAX_CODE => TaxType::MIXED).freeze
 
       # A rate that is not a MIG rate reads as nil, so an allowance has to give
       # one.

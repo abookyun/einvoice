@@ -278,8 +278,8 @@ Result:
 | `status` | See 4.4 |
 | `amount` | See 4.3 |
 | `buyer` | `buyer_name`, `buyer_identifier` (`0000000000` becomes `nil`), `buyer_address`, `buyer_telephone_number`, `buyer_email_address` |
-| `items` | `product_item[]`: `description`, `quantity`, `unit_price`, `amount`, `unit`, `tax_type`, `remark` |
-| `tax_type` | From the items' `tax_type`. `MIXED` when they differ. `nil` when an item has none |
+| `items` | `product_item[]`: `description`, `quantity`, `unit_price`, `amount`, `unit`, `tax_type`, `remark`. An item without `tax_type` takes the invoice's, unless the invoice is `MIXED` |
+| `tax_type` | `tax_type`. `9` is `MIXED`. A code that is not known is `nil` |
 | `tax_rate` | `tax_rate`. A rate that is not a MIG rate is `nil` |
 | `reference` | Built from the fields above |
 

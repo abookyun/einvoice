@@ -280,8 +280,8 @@ Amego 對實際送出的字串計算簽章。JSON 的排版也是輸入的一部
 | `status` | 見 4.4 |
 | `amount` | 見 4.3 |
 | `buyer` | `buyer_name`、`buyer_identifier`（`0000000000` 轉成 `nil`）、`buyer_address`、`buyer_telephone_number`、`buyer_email_address` |
-| `items` | `product_item[]`：`description`、`quantity`、`unit_price`、`amount`、`unit`、`tax_type`、`remark` |
-| `tax_type` | 由品項的 `tax_type` 決定。品項不同時為 `MIXED`。有品項沒有課稅別時為 `nil` |
+| `items` | `product_item[]`：`description`、`quantity`、`unit_price`、`amount`、`unit`、`tax_type`、`remark`。沒有 `tax_type` 的品項使用發票的課稅別，除非發票是 `MIXED` |
+| `tax_type` | `tax_type`。`9` 是 `MIXED`。無法辨識的代碼為 `nil` |
 | `tax_rate` | `tax_rate`。不是 MIG 稅率時為 `nil` |
 | `reference` | 用上面的欄位組成 |
 
