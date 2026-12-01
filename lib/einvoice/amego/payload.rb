@@ -49,7 +49,7 @@ module Einvoice
         b2b = parsed.resolved_category == InvoiceCategory::B2B
         exclusive = parsed.price_mode == PriceMode::TAX_EXCLUSIVE
         options = string_keys(parsed.provider_options)
-        types = parsed.items.map { |item| item.tax_type || parsed.tax_type }
+        types = parsed.item_tax_types
         check_issue!(parsed, types, b2b, exclusive)
         breakdown = parsed.tax_breakdown
 

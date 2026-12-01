@@ -50,7 +50,7 @@ module Einvoice
       parsed = Input.issue(input, provider: name)
       assert_currency_supported!(parsed.currency)
       assert_supports!(Capability::B2B) if parsed.resolved_category == InvoiceCategory::B2B
-      tax_type = TaxType.of(parsed.items, parsed.tax_type)
+      tax_type = parsed.resolved_tax_type
       assert_supports!(Capability::MIXED_TAX) if tax_type == TaxType::MIXED
       fail!(ConflictError, "Order id already issued", Reason::DUPLICATE_ORDER) if @by_order_id.key?(parsed.order_id)
 

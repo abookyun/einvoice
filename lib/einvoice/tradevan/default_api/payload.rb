@@ -28,7 +28,7 @@ module Einvoice
         # +issueData+ for type +I+ (a new invoice). +now+ is the time of this
         # issue: Tradevan requires +transactionDate+ and +transactionTime+.
         def issue(parsed, settings, now)
-          types = parsed.items.map { |item| item.tax_type || parsed.tax_type }
+          types = parsed.item_tax_types
           check_tax!(types, parsed.tax_rate)
           breakdown = parsed.tax_breakdown
           check_total!(breakdown)

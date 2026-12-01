@@ -59,7 +59,7 @@ module Einvoice
           "TaxType" => tax_type(parsed),
           "SalesAmount" => parsed.amount.total_amount,
           "InvoiceRemark" => parsed.remark.to_s,
-          "Items" => items(parsed.items, parsed.tax_type),
+          "Items" => items(parsed),
           "InvType" => parsed.tax_type == TaxType::SPECIAL ? "08" : "07",
           "vat" => parsed.price_mode == PriceMode::TAX_EXCLUSIVE ? "0" : "1"
         }
@@ -77,15 +77,15 @@ module Einvoice
       end
 
       # Build the +Items+ array shared by Issue and Allowance.
-      def items(list, invoice_tax_type = nil)
-        list.each_with_index.map do |item, index|
+      def items(parsed)
+        parsed.items.zip(parsed.item_tax_types).each_with_index.map do |(item, type), index|
           row = {
             "ItemSeq" => index + 1,
             "ItemName" => item.description,
             "ItemCount" => item.quantity,
             "ItemWord" => item.unit || DEFAULT_UNIT,
             "ItemPrice" => item.unit_price,
-            "ItemTaxType" => TAX_TYPE.fetch(item.tax_type || invoice_tax_type || TaxType::TAXABLE),
+            "ItemTaxType" => TAX_TYPE.fetch(type),
             "ItemAmount" => item.amount
           }
           row["ItemRemark"] = item.remark if item.remark
@@ -97,7 +97,7 @@ module Einvoice
       # which the core's breakdown has.
       def allowance_items(parsed)
         lines = parsed.tax_breakdown.lines
-        items(parsed.items, parsed.tax_type).zip(lines).map do |row, line|
+        items(parsed).zip(lines).map do |row, line|
           row.merge("ItemPrice" => line.gross_unit_price, "ItemTaxType" => TAX_TYPE.fetch(line.tax_type),
                     "ItemAmount" => line.gross_amount)
         end
@@ -106,7 +106,7 @@ module Einvoice
       # An invoice whose items disagree on 課稅別 is a 混合稅率 (9) invoice; otherwise
       # the invoice-level tax type stands.
       def tax_type(parsed)
-        type = TaxType.of(parsed.items, parsed.tax_type)
+        type = parsed.resolved_tax_type
         type == TaxType::MIXED ? MIXED_TAX_CODE : TAX_TYPE.fetch(type)
       end
 

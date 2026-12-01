@@ -82,7 +82,7 @@ module Einvoice
           order_id: result["MerchantOrderNo"].to_s,
           total_amount: amount(result, "TotalAmt"),
           buyer_ubn: parsed.buyer&.ubn,
-          tax_type: TaxType.of(parsed.items, parsed.tax_type),
+          tax_type: parsed.resolved_tax_type,
           tax_rate: parsed.tax_rate,
           status: InvoiceStatus::ISSUED,
           raw: result

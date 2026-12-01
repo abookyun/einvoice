@@ -90,7 +90,7 @@ module Einvoice
         def issue(input)
           parsed = Input.issue(input, provider: name)
           assert_currency_supported!(parsed.currency)
-          tax_type = TaxType.of(parsed.items, parsed.tax_type)
+          tax_type = parsed.resolved_tax_type
           assert_supports!(Capability::MIXED_TAX) if tax_type == TaxType::MIXED
           data = Payload.issue(parsed, @settings, Taipei.now(@clock))
           Rules.validate!(Rules.issue_errors(data), "issueData") if @validate_payload
@@ -138,7 +138,7 @@ module Einvoice
         # the date is today in Taipei, the +transactionDate+ it sent (inferred).
         def allowance(input)
           parsed = Input.allowance(input, provider: name)
-          assert_supports!(Capability::MIXED_TAX) if TaxType.of(parsed.items, parsed.tax_type) == TaxType::MIXED
+          assert_supports!(Capability::MIXED_TAX) if parsed.resolved_tax_type == TaxType::MIXED
           sale, invoice_date = original_invoice(parsed, need_date: true)
           today = Taipei.today(@clock)
           data = Payload.allowance(parsed, @settings, sale: sale, invoice_date: invoice_date, today: today)

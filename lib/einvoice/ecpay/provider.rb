@@ -82,7 +82,7 @@ module Einvoice
           order_id: parsed.order_id,
           total_amount: parsed.amount.total_amount,
           buyer_ubn: parsed.buyer&.ubn,
-          tax_type: TaxType.of(parsed.items, parsed.tax_type),
+          tax_type: parsed.resolved_tax_type,
           tax_rate: parsed.tax_rate,
           status: InvoiceStatus::ISSUED,
           raw: result
@@ -209,7 +209,7 @@ module Einvoice
 
       # ECPay fixes the rate by TaxType. A taxable line is always 5%.
       def assert_rate_supported!(parsed)
-        taxable = parsed.items.any? { |item| (item.tax_type || parsed.tax_type) == TaxType::TAXABLE }
+        taxable = parsed.item_tax_types.include?(TaxType::TAXABLE)
         return unless taxable && parsed.tax_rate != TAXABLE_RATE
 
         raise UnsupportedError.new("ECPay taxes a taxable invoice at 0.05 only, got #{parsed.tax_rate.to_f}",

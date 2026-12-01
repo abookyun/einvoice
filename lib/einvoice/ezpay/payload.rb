@@ -37,7 +37,7 @@ module Einvoice
       def issue(parsed)
         b2b = parsed.resolved_category == InvoiceCategory::B2B
         options = string_keys(parsed.provider_options)
-        types = parsed.items.map { |item| item.tax_type || parsed.tax_type }
+        types = parsed.item_tax_types
         mixed = types.uniq.size > 1
         check_issue!(parsed, b2b, types, mixed)
 
