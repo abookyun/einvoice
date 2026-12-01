@@ -295,7 +295,9 @@ Result:
 | `status` | See 4.4 |
 | `amount` | See 4.3 |
 | `buyer` | `IIS_Customer_Name`, `_Addr`, `_Phone`, `_Email`, and `IIS_Identifier` as `ubn`. `0000000000` and empty strings become `nil` |
-| `items` | `Items`: `ItemName`, `ItemCount`, `ItemPrice`, `ItemAmount`, `ItemWord`, `ItemTaxType`, `ItemRemark`. Whole numbers stay integers |
+| `items` | `Items`: `ItemName`, `ItemCount`, `ItemPrice`, `ItemAmount`, `ItemWord`, `ItemTaxType`, `ItemRemark`. Whole numbers stay integers. An item without `ItemTaxType` takes `tax_type`, unless the invoice is `MIXED` |
+| `tax_type` | `IIS_Tax_Type`. `9` is `MIXED`. A code that is not known is `nil` |
+| `tax_rate` | `0.05` for `TAXABLE` and `MIXED`, because a mixed-tax invoice always has a taxable line `[doc 7896]`. `0` for `ZERO_RATED` and `TAX_FREE`. `SPECIAL` reads `IIS_Tax_Rate`, and a rate that is not a MIG rate is `nil` |
 | `reference` | Built from the fields above, with `IIS_Sales_Amount` as `total_amount` |
 
 ### 4.3 Amounts and tax

@@ -40,6 +40,15 @@ module Einvoice
       kinds = per_item(items, invoice_tax_type).uniq
       kinds.size > 1 ? MIXED : kinds.first || invoice_tax_type
     end
+
+    # The items of an existing invoice, read back from a provider. An item that
+    # the provider sent without a tax type has the invoice's, unless the
+    # invoice is MIXED: then each item has to say its own.
+    def fill_items(items, invoice_tax_type)
+      return items if invoice_tax_type.nil? || invoice_tax_type == MIXED
+
+      items.map { |item| item.tax_type ? item : item.with(tax_type: invoice_tax_type) }
+    end
   end
 
   # Invoice category. Derived from whether the buyer has a 統一編號:

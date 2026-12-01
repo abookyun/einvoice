@@ -91,6 +91,23 @@ RSpec.describe "Einvoice unified types" do
     end
   end
 
+  describe Einvoice::TaxType do
+    describe ".fill_items" do
+      let(:item) { Einvoice::InvoiceItem.new(description: "商品一", quantity: 1, unit_price: 100, amount: 100) }
+      let(:zero) { item.with(tax_type: Einvoice::TaxType::ZERO_RATED) }
+
+      it "gives the invoice's type to the items without one" do
+        filled = described_class.fill_items([item, zero], Einvoice::TaxType::TAXABLE)
+        expect(filled.map(&:tax_type)).to eq(%i[taxable zero_rated])
+      end
+
+      it "leaves the items as they are on a MIXED or an unknown invoice" do
+        expect(described_class.fill_items([item, zero], Einvoice::TaxType::MIXED)).to eq([item, zero])
+        expect(described_class.fill_items([item], nil)).to eq([item])
+      end
+    end
+  end
+
   describe "enums" do
     it "expose their members as frozen symbol lists" do
       expect(Einvoice::TaxType::ALL).to eq(%i[taxable zero_rated tax_free special])

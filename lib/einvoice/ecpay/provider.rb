@@ -31,6 +31,8 @@ module Einvoice
 
       # ECPay ItemTaxType → unified 課稅別, for reading a queried invoice back.
       TAX_CODE_TO_TYPE = Payload::TAX_TYPE.invert.freeze
+      # IIS_Tax_Type in a GetIssue result. 9 is mixed.
+      INVOICE_TAX_TYPE = TAX_CODE_TO_TYPE.merge(Payload::MIXED_TAX_CODE => TaxType::MIXED).freeze
       # The only rate ECPay applies to a taxable line.
       TAXABLE_RATE = Rational(5, 100)
 
@@ -221,8 +223,8 @@ module Einvoice
       def build_query_result(result, reference)
         total = amount!(result, "IIS_Sales_Amount")
         tax = amount!(result, "IIS_Tax_Amount")
-        items = build_items(result["Items"])
-        tax_type = items.empty? ? nil : TaxType.of(items, nil)
+        tax_type = INVOICE_TAX_TYPE[result["IIS_Tax_Type"].to_s]
+        items = TaxType.fill_items(build_items(result["Items"]), tax_type)
 
         QueryInvoiceResult.new(
           invoice_number: result["IIS_Number"] || reference.number.to_s,
@@ -241,8 +243,9 @@ module Einvoice
       end
 
       # ECPay fixes the rate of a taxable, zero-rated or tax-free invoice. A
-      # special-tax invoice has its own rate, which GetIssue returns. A rate
-      # that is not a MIG rate reads as nil, so an allowance has to give one.
+      # mixed-tax invoice always has a taxable line [doc 7896]. A special-tax
+      # invoice has its own rate, which GetIssue returns. A rate that is not a
+      # MIG rate reads as nil, so an allowance has to give one.
       def query_rate(tax_type, reported)
         case tax_type
         when TaxType::TAXABLE, TaxType::MIXED then TAXABLE_RATE

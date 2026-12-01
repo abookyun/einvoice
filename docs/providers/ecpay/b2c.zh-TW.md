@@ -297,7 +297,9 @@ adapter 另外對應了兩個檢查：`/B2CInvoice/CheckBarcode`（手機條碼�
 | `status` | 見 4.4 |
 | `amount` | 見 4.3 |
 | `buyer` | `IIS_Customer_Name`、`_Addr`、`_Phone`、`_Email`，以及作為 `ubn` 的 `IIS_Identifier`。`0000000000` 和空字串轉成 `nil` |
-| `items` | `Items`：`ItemName`、`ItemCount`、`ItemPrice`、`ItemAmount`、`ItemWord`、`ItemTaxType`、`ItemRemark`。整數維持整數 |
+| `items` | `Items`：`ItemName`、`ItemCount`、`ItemPrice`、`ItemAmount`、`ItemWord`、`ItemTaxType`、`ItemRemark`。整數維持整數。沒有 `ItemTaxType` 的品項使用 `tax_type`，除非發票是 `MIXED` |
+| `tax_type` | `IIS_Tax_Type`。`9` 是 `MIXED`。無法辨識的代碼為 `nil` |
+| `tax_rate` | `TAXABLE` 和 `MIXED` 為 `0.05`，因為混合稅率發票一定有應稅品項 `[doc 7896]`。`ZERO_RATED` 和 `TAX_FREE` 為 `0`。`SPECIAL` 讀取 `IIS_Tax_Rate`，不是 MIG 稅率時為 `nil` |
 | `reference` | 用上面的欄位組成，`total_amount` 取 `IIS_Sales_Amount` |
 
 ### 4.3 金額與稅額

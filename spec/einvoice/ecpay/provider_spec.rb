@@ -240,6 +240,40 @@ RSpec.describe Einvoice::ECPay::Provider do
       expect(found.reference).to eq(issued.reference)
     end
 
+    describe "the tax type and rate of a queried invoice" do
+      def row(type)
+        { "ItemName" => "咖啡拿鐵", "ItemCount" => 1.0, "ItemWord" => "杯", "ItemPrice" => 50.0,
+          "ItemTaxType" => type, "ItemAmount" => 50.0, "ItemRemark" => nil }
+      end
+
+      def query_with(tax_type, *item_types)
+        issued = provider.issue(issue_input)
+        ecpay.report_fields!(issued.invoice_number,
+                             "IIS_Tax_Type" => tax_type, "Items" => item_types.map { |type| row(type) })
+        provider.query(invoice: issued.reference)
+      end
+
+      # A line without a type is the invoice's type: ECPay asks for
+      # ItemTaxType on a mixed-tax invoice only.
+      it "takes the type from IIS_Tax_Type and gives it to the lines without one" do
+        found = query_with("1", "1", "")
+        expect(found).to have_attributes(tax_type: Einvoice::TaxType::TAXABLE, tax_rate: Rational(5, 100))
+        expect(found.items.map(&:tax_type)).to eq(%i[taxable taxable])
+      end
+
+      # A mixed-tax invoice always has a taxable line at ECPay [doc 7896].
+      # Each line keeps its own type, and a line without one stays unknown.
+      it "reads a mixed-tax invoice at 0.05 and keeps the type of each line" do
+        found = query_with("9", "1", "")
+        expect(found).to have_attributes(tax_type: Einvoice::TaxType::MIXED, tax_rate: Rational(5, 100))
+        expect(found.items.map(&:tax_type)).to eq([:taxable, nil])
+      end
+
+      it "leaves the type and rate unknown when IIS_Tax_Type is not known" do
+        expect(query_with("7", "1")).to have_attributes(tax_type: nil, tax_rate: nil)
+      end
+    end
+
     # The query still answers. An allowance on it then has to give the rate.
     it "reads a special-tax rate that is not a MIG rate as nil" do
       issued = provider.issue(issue_input(tax_type: "SPECIAL", tax_rate: 0.15,
