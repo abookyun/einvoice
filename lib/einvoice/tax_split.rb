@@ -33,13 +33,12 @@ module Einvoice
 
     module_function
 
-    # The TaxBreakdown of +items+. An item without a tax_type has the invoice's.
-    # Input has checked every value: each line has a tax type (an item of a
-    # MIXED invoice has its own), and each number is valid. The breakdown only
-    # reads the items' numbers as Rationals, because the items keep the
-    # caller's values as given.
-    def breakdown(items, tax_type:, tax_rate:, price_mode:)
-      types = items.map { |item| item.tax_type || tax_type }
+    # The TaxBreakdown of +items+. +types+ is the tax type of each item, in
+    # item order (see TaxType.per_item). Input has checked every value: each
+    # line has a tax type (an item of a MIXED invoice has its own), and each
+    # number is valid. The breakdown only reads the items' numbers as
+    # Rationals, because the items keep the caller's values as given.
+    def breakdown(items, types:, tax_rate:, price_mode:)
       taxed = types.map { |type| TaxType::TAXED.include?(type) }
       # Input has checked the rate: a taxed line has one, above 0. A line that
       # is not taxed has rate 0.

@@ -186,7 +186,7 @@ module Einvoice
     # The tax of every line and the MIG totals, computed by the core. See
     # {TaxBreakdown}.
     def tax_breakdown
-      TaxSplit.breakdown(items, tax_type: tax_type, tax_rate: tax_rate, price_mode: price_mode)
+      TaxSplit.breakdown(items, types: item_tax_types, tax_rate: tax_rate, price_mode: price_mode)
     end
   end
 
@@ -296,7 +296,7 @@ module Einvoice
 
     # See IssueInvoiceInput#tax_breakdown.
     def tax_breakdown
-      TaxSplit.breakdown(items, tax_type: tax_type, tax_rate: tax_rate, price_mode: price_mode)
+      TaxSplit.breakdown(items, types: item_tax_types, tax_rate: tax_rate, price_mode: price_mode)
     end
   end
 

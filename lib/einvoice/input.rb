@@ -117,7 +117,7 @@ module Einvoice
       check_not_negative!(items, provider)
       check_whole_amounts!(items, provider)
       tax_rate = h[:tax_rate].nil? ? invoice.tax_rate : mig_rate!(h[:tax_rate], "tax_rate", provider)
-      tax_rate ||= 0r if items.none? { |item| TaxType::TAXED.include?(item.tax_type || tax_type) }
+      tax_rate ||= 0r if TaxType.per_item(items, tax_type).none? { |type| TaxType::TAXED.include?(type) }
       fail!("tax_rate is required, or invoice.tax_rate in the reference", provider) if tax_rate.nil?
       check_tax_rate!(tax_rate, items, tax_type, provider)
 
@@ -436,7 +436,7 @@ module Einvoice
     def tax_rate!(value, items, tax_type, provider)
       return mig_rate!(value, "tax_rate", provider) unless value.nil?
 
-      types = items.map { |item| item.tax_type || tax_type }
+      types = TaxType.per_item(items, tax_type)
       return nil if types.include?(TaxType::SPECIAL)
 
       types.include?(TaxType::TAXABLE) ? STANDARD_TAX_RATE : 0r
@@ -446,7 +446,7 @@ module Einvoice
     # as untaxed. A taxable line takes the general rate only. Lines that are
     # not taxed do not use the rate.
     def check_tax_rate!(rate, items, tax_type, provider)
-      types = items.map { |item| item.tax_type || tax_type }
+      types = TaxType.per_item(items, tax_type)
       taxed = types.find { |type| TaxType::TAXED.include?(type) }
       return if taxed.nil?
 
