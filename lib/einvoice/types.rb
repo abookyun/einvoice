@@ -29,9 +29,15 @@ module Einvoice
 
     module_function
 
+    # The tax type of each item, in item order. An item without a tax_type
+    # has the invoice's. This is the only place that applies that rule.
+    def per_item(items, invoice_tax_type)
+      items.map { |item| item.tax_type || invoice_tax_type }
+    end
+
     # The tax type of a whole invoice: the one its items share, else MIXED.
     def of(items, invoice_tax_type)
-      kinds = items.map { |item| item.tax_type || invoice_tax_type }.uniq
+      kinds = per_item(items, invoice_tax_type).uniq
       kinds.size > 1 ? MIXED : kinds.first || invoice_tax_type
     end
   end
@@ -157,9 +163,19 @@ module Einvoice
       super
     end
 
+    # The tax type of each item, in item order. See TaxType.per_item.
+    def item_tax_types
+      TaxType.per_item(items, tax_type)
+    end
+
+    # The tax type of the whole invoice: the one its items share, else MIXED.
+    def resolved_tax_type
+      TaxType.of(items, tax_type)
+    end
+
     # True when a line is zero rated, by its own tax type or the invoice's.
     def zero_rated?
-      items.any? { |item| (item.tax_type || tax_type) == TaxType::ZERO_RATED }
+      item_tax_types.include?(TaxType::ZERO_RATED)
     end
 
     # Explicit +category+, else derived from the buyer's 統一編號.
@@ -266,6 +282,16 @@ module Einvoice
     def initialize(invoice:, allowance_id:, items:, price_mode:, tax_type:, tax_rate:, amount: nil,
                    provider_options: nil)
       super
+    end
+
+    # See IssueInvoiceInput#item_tax_types.
+    def item_tax_types
+      TaxType.per_item(items, tax_type)
+    end
+
+    # See IssueInvoiceInput#resolved_tax_type.
+    def resolved_tax_type
+      TaxType.of(items, tax_type)
     end
 
     # See IssueInvoiceInput#tax_breakdown.
