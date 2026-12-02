@@ -41,7 +41,9 @@ module Einvoice
     def breakdown(items, types:, tax_rate:, price_mode:)
       taxed = types.map { |type| TaxType::TAXED.include?(type) }
       # Input has checked the rate: a taxed line has one, above 0. A line that
-      # is not taxed has rate 0.
+      # is not taxed has rate 0. An input built with .new skips Input, and may
+      # leave the rate out when no line is taxed.
+      tax_rate ||= 0r if taxed.none?
       rates = taxed.map { |line_taxed| line_taxed ? tax_rate : 0r }
       inclusive = price_mode == PriceMode::TAX_INCLUSIVE
       amounts = items.map { |item| Number.to_rational(item.amount) }

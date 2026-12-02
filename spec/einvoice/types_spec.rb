@@ -66,6 +66,15 @@ RSpec.describe "Einvoice unified types" do
       expect(input.items.first.tax_type).to be_nil
     end
 
+    # A value object built with .new has not been through Input, so its rate
+    # can be nil. With no taxed line, that rate is 0.
+    it "computes the breakdown of an untaxed input that gives no rate" do
+      %w[TAX_INCLUSIVE TAX_EXCLUSIVE].each do |mode|
+        input = described_class.new(**base, tax_type: Einvoice::TaxType::TAX_FREE, price_mode: mode.downcase.to_sym)
+        expect(input.tax_breakdown).to have_attributes(tax_amount: 0, total_amount: 100)
+      end
+    end
+
     it "resolves to the shared tax type when the items agree" do
       expect(described_class.new(**base).resolved_tax_type).to eq(Einvoice::TaxType::TAXABLE)
     end
