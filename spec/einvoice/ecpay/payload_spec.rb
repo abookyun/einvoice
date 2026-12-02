@@ -86,6 +86,12 @@ RSpec.describe Einvoice::ECPay::Payload do
       expect(build(tax_type: "SPECIAL", tax_rate: 0.15)).to include("TaxType" => "4", "InvType" => "08")
     end
 
+    # InvType follows the tax type that TaxType sends, so the two agree.
+    it "sends InvType 08 when every item is 特種稅額 under another header" do
+      items = [{ description: "商品", quantity: 1, unit_price: 100, amount: 100, tax_type: "SPECIAL" }]
+      expect(build(tax_type: "TAXABLE", tax_rate: 0.15, items: items)).to include("TaxType" => "4", "InvType" => "08")
+    end
+
     # 混合稅率 is not something the caller asks for — it is implied by items that
     # disagree, and ECPay expresses it as TaxType 9 plus a per-item tax type.
     it "derives 混合稅率 from items that disagree" do

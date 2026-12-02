@@ -60,7 +60,7 @@ module Einvoice
           "SalesAmount" => parsed.amount.total_amount,
           "InvoiceRemark" => parsed.remark.to_s,
           "Items" => items(parsed),
-          "InvType" => parsed.tax_type == TaxType::SPECIAL ? "08" : "07",
+          "InvType" => parsed.resolved_tax_type == TaxType::SPECIAL ? "08" : "07",
           "vat" => parsed.price_mode == PriceMode::TAX_EXCLUSIVE ? "0" : "1"
         }
         # The core asks for the clearance mark on a zero-rated invoice. ECPay
