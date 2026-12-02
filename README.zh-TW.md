@@ -31,17 +31,23 @@
 
 ## 安裝
 
-2.0 還在 alpha 階段，API 在不同的 alpha 之間仍可能改變。需要 Ruby 3.3 以上。請鎖定確切的版本：
+2.0 還在 beta 階段，API 在 2.0.0 之前仍可能改變。需要 Ruby 3.3 以上。請鎖定確切的版本：
 
 ```ruby
-gem "einvoice", "2.0.0.alpha2"
+gem "einvoice", "2.0.0.beta1"
 ```
 
-如果想追蹤最新的進度，可以改從 `2.0.0-alpha` branch 安裝：
+如果想追蹤最新的進度，可以改從 `main` 安裝：
 
 ```ruby
-gem "einvoice", git: "https://github.com/abookyun/einvoice", branch: "2.0.0-alpha"
+gem "einvoice", git: "https://github.com/abookyun/einvoice", branch: "main"
 ```
+
+從 2.0.0 開始，這個 gem 遵循 [Semantic Versioning](https://semver.org/)，但有三個例外：
+
+- 實驗性質的 adapter（ezPay 和關貿）可能在 minor 版本改變。還沒有人對這兩家的真實環境執行過，所以第一次實際執行時，可能需要修改。
+- `tax_breakdown` 可能在 minor 版本新增或修改欄位。adapter 會讀取它，新的加值中心可能需要更多資料。
+- 為了讓輸入符合 MIG 而新增的檢查，屬於修正錯誤，不算破壞相容性。違反 MIG 的輸入就是錯誤的申報，即使加值中心接受它也一樣。
 
 `require "einvoice"` 只會載入 core 和 `MockProvider`。請 require 你使用的加值中心，只有它會被載入：
 

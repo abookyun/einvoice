@@ -29,17 +29,23 @@ Other providers may follow. Most have less complete docs and no public test acco
 
 ## Installation
 
-2.0 is in alpha, and its API can still change between alphas. It needs Ruby 3.3 or newer. Pin the exact version:
+2.0 is in beta, and its API may still change before 2.0.0. It needs Ruby 3.3 or newer. Pin the exact version:
 
 ```ruby
-gem "einvoice", "2.0.0.alpha2"
+gem "einvoice", "2.0.0.beta1"
 ```
 
-To follow the latest work, install from the `2.0.0-alpha` branch instead:
+To follow the latest work, install from `main` instead:
 
 ```ruby
-gem "einvoice", git: "https://github.com/abookyun/einvoice", branch: "2.0.0-alpha"
+gem "einvoice", git: "https://github.com/abookyun/einvoice", branch: "main"
 ```
+
+From 2.0.0 on, the gem follows [Semantic Versioning](https://semver.org/), with three limits:
+
+- The experimental adapters, ezPay and Tradevan, may change in a minor release. Nobody has run them against the provider yet, so the first real run may need a change.
+- `tax_breakdown` may get new fields, or change one, in a minor release. The adapters read it, and a new provider may need more from it.
+- A new check that makes the input follow the MIG is a fix, not a breaking change. An input that breaks the MIG is a wrong filing, even when a provider takes it.
 
 `require "einvoice"` loads the core and `MockProvider` only. Require the provider you use, and only that one is loaded:
 
