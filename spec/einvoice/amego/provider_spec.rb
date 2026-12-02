@@ -1,0 +1,269 @@
+# frozen_string_literal: true
+
+RSpec.describe Einvoice::Amego::Provider do
+  subject(:provider) { described_class.new(**FakeAmego::CREDENTIALS) }
+
+  let!(:amego) { FakeAmego.new.install! }
+
+  # The contract runs without provider_options: an allowance queries the
+  # invoice for its buyer and date.
+  # An order id of 41 characters: Amego's limit, not the MIG's.
+  it_behaves_like "an invoice provider", unknown_reference: { number: "ZZ00000000" },
+                                         unsupported_issue: { order_id: "O" * 41 }
+end
+
+RSpec.describe Einvoice::Amego::Provider, "adapter details" do
+  subject(:provider) { described_class.new(**FakeAmego::CREDENTIALS) }
+
+  let!(:amego) { FakeAmego.new.install! }
+
+  let(:issue_input) do
+    { order_id: "ORDER_1", buyer: { name: "王小明", email: "b@x.com", phone: "0912345678" },
+      items: [{ description: "商品一", quantity: 2, unit_price: 50, amount: 100, unit: "個", remark: "備註" }],
+      amount: { sales_amount: 100, tax_amount: 0, total_amount: 100 },
+      tax_type: "TAXABLE", price_mode: "TAX_INCLUSIVE", carrier: { type: "MOBILE_BARCODE", code: "/ABC1234" } }
+  end
+
+  def credit(issued, **extra)
+    provider.allowance({ invoice: issued&.reference, allowance_id: "AL_X",
+                         items: [{ description: "商品一", quantity: 1, unit_price: 100, amount: 100 }],
+                         amount: { sales_amount: 95, tax_amount: 5, total_amount: 100 },
+                         price_mode: "TAX_INCLUSIVE", **extra })
+  end
+
+  it "identifies itself and declares what it can do" do
+    expect(provider.name).to eq("amego")
+    expect(provider).to be_supports(Einvoice::Capability::B2B)
+    expect(provider).to be_supports(Einvoice::Capability::MIXED_TAX)
+    expect(provider).to be_supports(Einvoice::Capability::QUERY_BY_ORDER_ID)
+    expect(provider).to be_supports(Einvoice::Capability::CARRIER_VALIDATION)
+    expect(provider).not_to be_supports(Einvoice::Capability::FOREIGN_CURRENCY)
+    expect(provider).not_to be_supports(Einvoice::Capability::SCHEDULED_ISSUE)
+  end
+
+  it "uses the published test account by default host" do
+    expect(described_class.new(**Einvoice::Amego::SANDBOX).client.base_url).to eq("https://invoice-api.amego.tw")
+  end
+
+  describe "#issue" do
+    it "reads the number, the time and the random code, and returns a reference" do
+      result = provider.issue(issue_input)
+
+      expect(amego.path).to eq("/json/f0401")
+      expect(result.invoice_number).to match(/\AAB\d{8}\z/)
+      expect(result.random_code).to match(/\A\d{4}\z/)
+      expect(result.invoice_datetime.utc_offset).to eq(8 * 3600)
+      expect(result.raw["code"]).to eq(0)
+      expect(result.reference).to have_attributes(number: result.invoice_number, order_id: "ORDER_1",
+                                                  buyer_ubn: nil, tax_type: Einvoice::TaxType::TAXABLE,
+                                                  tax_rate: Rational(5, 100))
+    end
+
+    it "maps a duplicate order id to a ConflictError" do
+      provider.issue(issue_input)
+      expect { provider.issue(issue_input) }.to raise_error(Einvoice::ConflictError) { |error|
+        expect(error.reason).to eq(Einvoice::Reason::DUPLICATE_ORDER)
+      }
+    end
+  end
+
+  describe "#query" do
+    it "maps the invoice back to the unified model" do
+      issued = provider.issue(issue_input)
+      found = provider.query({ invoice: { order_id: "ORDER_1" } })
+
+      expect(amego.data).to eq("type" => "order", "order_id" => "ORDER_1")
+      expect(found).to have_attributes(invoice_number: issued.invoice_number, random_code: issued.random_code,
+                                       order_id: "ORDER_1", status: Einvoice::InvoiceStatus::ISSUED,
+                                       tax_type: Einvoice::TaxType::TAXABLE, tax_rate: Rational(5, 100))
+      expect(found.invoice_datetime.utc_offset).to eq(8 * 3600)
+      expect(found.amount).to eq(Einvoice::AmountSummary.new(sales_amount: 100, tax_amount: 0, total_amount: 100))
+      expect(found.buyer).to have_attributes(name: "王小明", ubn: nil, email: "b@x.com", phone: "0912345678")
+      expect(found.items.first).to have_attributes(description: "商品一", quantity: 2, unit_price: 50, amount: 100,
+                                                   unit: "個", remark: "備註",
+                                                   tax_type: Einvoice::TaxType::TAXABLE)
+    end
+
+    it "reports ALLOWANCE while an allowance is live, and VOIDED after a void" do
+      issued = provider.issue(issue_input)
+      allowance = credit(issued)
+      expect(provider.query({ invoice: issued.reference }).status).to eq(Einvoice::InvoiceStatus::ALLOWANCE)
+
+      provider.void_allowance({ allowance: allowance.reference })
+      expect(provider.query({ invoice: issued.reference }).status).to eq(Einvoice::InvoiceStatus::ISSUED)
+
+      provider.void({ invoice: issued.reference, reason: "取消" })
+      expect(provider.query({ invoice: issued.reference }).status).to eq(Einvoice::InvoiceStatus::VOIDED)
+    end
+
+    it "gives no status to a cancelled (註銷) invoice" do
+      issued = provider.issue(issue_input)
+      amego.invoice(issued.invoice_number)["type"] = "C0701"
+      expect(provider.query({ invoice: issued.reference }).status).to be_nil
+    end
+
+    # invoice_query sends both totals [live]. A bad one used to read as 0.
+    it "raises ProviderError for a total that is missing or not a whole number" do
+      issued = provider.issue(issue_input)
+      [["total_amount", "abc"], ["total_amount", 99.6], ["tax_amount", nil]].each do |field, bad|
+        amego.invoice(issued.invoice_number)["report"] = { field => bad }
+        expect { provider.query({ invoice: issued.reference }) }
+          .to raise_error(Einvoice::ProviderError, /amego response has (no|a) #{field}/)
+      end
+    end
+
+    it "raises ProviderError for an item number that is not a number, and reads a missing one as nil" do
+      issued = provider.issue(issue_input)
+      item = { "description" => "a", "quantity" => 1, "unit_price" => "x", "amount" => 100, "tax_type" => 1 }
+      amego.invoice(issued.invoice_number)["report"] = { "product_item" => [item] }
+      expect { provider.query({ invoice: issued.reference }) }
+        .to raise_error(Einvoice::ProviderError, /product_item unit_price that is not a number/)
+
+      amego.invoice(issued.invoice_number)["report"] = { "product_item" => [item.merge("unit_price" => nil)] }
+      expect(provider.query({ invoice: issued.reference }).items.first)
+        .to have_attributes(quantity: 1, unit_price: nil, amount: 100)
+    end
+
+    describe "the tax type of a queried invoice" do
+      def query_with(tax_type, *item_types)
+        issued = provider.issue(issue_input)
+        items = item_types.map do |type|
+          { "description" => "a", "quantity" => 1, "unit_price" => 50, "amount" => 50, "tax_type" => type }
+        end
+        amego.invoice(issued.invoice_number)["report"] = { "tax_type" => tax_type, "product_item" => items }
+        provider.query({ invoice: issued.reference })
+      end
+
+      it "takes the type from tax_type and gives it to the items without one" do
+        found = query_with(1, 1, nil)
+        expect(found.tax_type).to eq(Einvoice::TaxType::TAXABLE)
+        expect(found.items.map(&:tax_type)).to eq(%i[taxable taxable])
+      end
+
+      it "reads 9 as MIXED and keeps the type of each item" do
+        found = query_with(9, 1, nil)
+        expect(found.tax_type).to eq(Einvoice::TaxType::MIXED)
+        expect(found.items.map(&:tax_type)).to eq([:taxable, nil])
+      end
+
+      it "leaves the type unknown when tax_type is not known" do
+        expect(query_with(7, 1).tax_type).to be_nil
+      end
+    end
+
+    it "reads a rate that is not a MIG rate as nil" do
+      issued = provider.issue(issue_input)
+      amego.invoice(issued.invoice_number)["data"]["TaxRate"] = "0.07"
+      expect(provider.query({ invoice: issued.reference }).tax_rate).to be_nil
+    end
+
+    it "keeps a decimal quantity" do
+      provider.issue(issue_input.merge(items: [{ description: "a", quantity: 1.5, unit_price: 100, amount: 150 }],
+                                       amount: { sales_amount: 150, tax_amount: 0, total_amount: 150 }))
+      expect(provider.query({ invoice: { order_id: "ORDER_1" } }).items.first.quantity).to eq(1.5)
+    end
+
+    it "raises ProviderError when the answer has no data" do
+      stub_request(:post, "#{FakeAmego::BASE_URL}/json/invoice_query")
+        .to_return(body: JSON.generate("code" => 0, "msg" => ""))
+      expect { provider.query({ invoice: "AB12345678" }) }.to raise_error(Einvoice::ProviderError, /no invoice/)
+    end
+  end
+
+  describe "#allowance" do
+    it "takes the date from the reference, and queries the invoice for the buyer's name" do
+      issued = provider.issue(issue_input)
+      result = credit(issued)
+
+      expect(amego.path(-2)).to eq("/json/invoice_query")
+      expect(amego.path).to eq("/json/g0401")
+      expect(amego.data.first).to include("BuyerIdentifier" => "0000000000", "BuyerName" => "王小明",
+                                          "TaxAmount" => 5, "TotalAmount" => 95)
+      expect(amego.data.first["ProductItem"].first["OriginalInvoiceDate"])
+        .to eq(issued.invoice_datetime.strftime("%Y%m%d"))
+      expect(result).to have_attributes(allowance_number: "AL_X", invoice_number: issued.invoice_number,
+                                        total_amount: 100, allowance_date: Einvoice::Taipei.today)
+    end
+
+    it "skips the query when provider_options gives the buyer's name" do
+      issued = provider.issue(issue_input)
+      credit(issued, provider_options: { buyer_name: "王小明" })
+
+      expect(amego.requests.map { |r| r[:path] }).to eq(%w[/json/f0401 /json/g0401])
+    end
+
+    it "takes the date from the query when the reference has none" do
+      issued = provider.issue(issue_input)
+      credit(issued, invoice: issued.reference.with(invoice_datetime: nil),
+                     provider_options: { buyer_name: "王小明" })
+
+      expect(amego.path(-2)).to eq("/json/invoice_query")
+      expect(amego.data.first["ProductItem"].first["OriginalInvoiceDate"])
+        .to eq(issued.invoice_datetime.strftime("%Y%m%d"))
+    end
+
+    it "blames Amego when the invoice it finds has no date" do
+      issued = provider.issue(issue_input)
+      found = { "invoice_number" => issued.invoice_number, "buyer_name" => "王小明", "tax_amount" => 0,
+                "total_amount" => 100 }
+      stub_request(:post, "#{FakeAmego::BASE_URL}/json/invoice_query")
+        .to_return(body: JSON.generate("code" => 0, "msg" => "", "data" => found))
+      expect { credit(issued, invoice: issued.reference.with(invoice_datetime: nil)) }
+        .to raise_error(Einvoice::ProviderError, /the invoice found by number has none/) { |error|
+          expect(error.reason).to eq(Einvoice::Reason::LOOKUP_FAILED)
+        }
+    end
+
+    it "blames Amego, not the caller, when the lookup fails" do
+      reference = { number: "ZZ00000000", tax_type: "TAXABLE", tax_rate: "0.05" }
+      expect { credit(nil, invoice: reference) }.to raise_error(Einvoice::ProviderError) { |error|
+        expect(error.reason).to eq(Einvoice::Reason::LOOKUP_FAILED)
+      }
+    end
+
+    it "maps a reused allowance number to a ConflictError" do
+      issued = provider.issue(issue_input)
+      small = { amount: { sales_amount: 10, tax_amount: 0, total_amount: 10 },
+                items: [{ description: "a", quantity: 1, unit_price: 10, amount: 10 }] }
+      credit(issued, **small)
+      expect { credit(issued, **small) }.to raise_error(Einvoice::ConflictError) { |error|
+        expect(error.reason).to eq(Einvoice::Reason::DUPLICATE_ALLOWANCE)
+      }
+    end
+  end
+
+  it "refuses to void an invoice with a live allowance" do
+    issued = provider.issue(issue_input)
+    credit(issued)
+    expect { provider.void({ invoice: issued.reference, reason: "取消" }) }
+      .to raise_error(Einvoice::ConflictError) { |error|
+        expect(error.reason).to eq(Einvoice::Reason::VOID_BLOCKED_BY_ALLOWANCE)
+      }
+  end
+
+  describe "#validate_carrier" do
+    it "asks barcode whether a mobile barcode is registered" do
+      expect(provider.validate_carrier({ type: "MOBILE_BARCODE", code: "/ABC1234" })).to be(true)
+      expect(amego.path).to eq("/json/barcode")
+      expect(amego.data).to eq("barCode" => "/ABC1234")
+      expect(provider.validate_carrier({ type: "MOBILE_BARCODE", code: FakeAmego::UNREGISTERED })).to be(false)
+    end
+
+    it "maps a malformed barcode to a ValidationError" do
+      stub_request(:post, "#{FakeAmego::BASE_URL}/json/barcode")
+        .to_return(body: JSON.generate("code" => 9_000_112, "msg" => "手機條碼格式錯誤"))
+      expect { provider.validate_carrier({ type: "MOBILE_BARCODE", code: "/ABC1234" }) }
+        .to raise_error(Einvoice::ValidationError)
+    end
+
+    it "checks a mobile barcode only" do
+      expect { provider.validate_carrier({ type: "CITIZEN_CERTIFICATE", code: "TP12345678901234" }) }
+        .to raise_error(Einvoice::UnsupportedError, /mobile barcode only/)
+    end
+  end
+
+  it "reaches other endpoints through #raw" do
+    stub_request(:post, "#{FakeAmego::BASE_URL}/json/barcode").to_return(body: JSON.generate("code" => 0, "msg" => ""))
+    expect(provider.raw("/json/barcode", { barCode: "/ABC1234" })).to eq("code" => 0, "msg" => "")
+  end
+end

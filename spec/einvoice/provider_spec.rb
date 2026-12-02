@@ -1,94 +1,34 @@
+# frozen_string_literal: true
+
 require "spec_helper"
 
 RSpec.describe Einvoice::Provider do
-  before do
-    @keys = Einvoice::Configuration::VALID_OPTIONS_KEYS
-  end
-
-  context "with module configuration" do
-    before do
-      Einvoice.configure do |config|
-        @keys.each do |key|
-          config.send("#{key}=", key)
-        end
-      end
+  it "raises NotImplementedError for every unimplemented method" do
+    provider = described_class.new
+    %i[name capabilities].each do |m|
+      expect { provider.public_send(m) }.to raise_error(NotImplementedError)
     end
-
-    after do
-      Einvoice.reset
-    end
-
-    it "inherits module configuration" do
-      provider = Einvoice::Provider.new
-      @keys.each do |key|
-        expect(provider.send(key)).to eq key
-      end
-    end
-
-    context "with class configuration" do
-      before do
-        @configuration = {
-          client_id: '9999',
-          client_secret: '9999',
-          endpoint: 'http://test.com/',
-          endpoint_url: 'http://test.com/action',
-          encryption_keys: { key1: "key1", key2: "key2" },
-          format: :xml,
-          ssl_verify: false,
-        }
-      end
-
-      context "during initialization" do
-        it "overrides module configuration" do
-          provider = Einvoice::Provider.new(@configuration)
-          @keys.each do |key|
-            expect(provider.send(key)).to eq @configuration[key]
-          end
-        end
-      end
-
-      context "after initilization" do
-        let(:provider) { Einvoice::Provider.new }
-
-        before do
-          @configuration.each do |key, value|
-            provider.send("#{key}=", value)
-          end
-        end
-
-        it "overrides module configuration after initialization" do
-          @keys.each do |key|
-            expect(provider.send(key)).to eq @configuration[key]
-          end
-        end
-      end
+    %i[issue void allowance void_allowance query].each do |m|
+      expect { provider.public_send(m, {}) }.to raise_error(NotImplementedError)
     end
   end
 
-  describe "#connection" do
-    it "verifies TLS certificates by default" do
-      connection = Einvoice::Provider.new.send(:connection)
-      expect(connection.ssl.verify).to be true
+  it "checks a carrier only when the provider declares CARRIER_VALIDATION" do
+    adapter = lambda do |capabilities|
+      Class.new(described_class) do
+        define_method(:name) { "test" }
+        define_method(:capabilities) { capabilities }
+      end.new
     end
+    carrier = { type: :mobile_barcode, code: "/ABC1234" }
 
-    it "allows opting out with ssl_verify" do
-      connection = Einvoice::Provider.new(ssl_verify: false).send(:connection)
-      expect(connection.ssl.verify).to be false
-    end
+    expect { adapter.call([Einvoice::Capability::ISSUE]).validate_carrier(carrier) }
+      .to raise_error(Einvoice::UnsupportedError)
+    expect { adapter.call([Einvoice::Capability::CARRIER_VALIDATION]).validate_carrier(carrier) }
+      .to raise_error(NotImplementedError, /must implement #validate_carrier/)
   end
 
-  describe "#config" do
-    subject { Einvoice::Provider.new }
-
-    let(:config) do
-      c = {}; @keys.each {|key| c[key] = key }; c
-    end
-
-    it "returns a hash representing the configuration" do
-      @keys.each do |key|
-        subject.send("#{key}=", key)
-      end
-      expect(subject.config).to eq config
-    end
+  it "mixes in capability support" do
+    expect(described_class.ancestors).to include(Einvoice::Capability::Support)
   end
 end
