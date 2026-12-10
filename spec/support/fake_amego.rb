@@ -59,7 +59,7 @@ class FakeAmego
     expected = Digest::MD5.hexdigest("#{form['data']}#{form['time']}#{CREDENTIALS[:app_key]}")
     return reply(code: 16, msg: "sign 錯誤") unless form["sign"] == expected
 
-    data = JSON.parse(form["data"].to_s)
+    data = form["data"].to_s.empty? ? nil : JSON.parse(form["data"].to_s)
     @requests << { path: path, form: form, data: data }
     dispatch(path, data)
   rescue JSON::ParserError
@@ -74,6 +74,7 @@ class FakeAmego
     when "/json/g0501" then array!(data) { void_allowance(data.first) }
     when "/json/invoice_query" then query(data)
     when "/json/barcode" then barcode(data)
+    when "/json/lottery_type" then reply(code: 0, msg: "", data: [{ "type" => 11, "name" => "特別獎(1,000萬)" }])
     else reply(code: 99, msg: "unknown path #{path}")
     end
   end

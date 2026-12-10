@@ -265,5 +265,9 @@ RSpec.describe Einvoice::Amego::Provider, "adapter details" do
   it "reaches other endpoints through #raw" do
     stub_request(:post, "#{FakeAmego::BASE_URL}/json/barcode").to_return(body: JSON.generate("code" => 0, "msg" => ""))
     expect(provider.raw("/json/barcode", { barCode: "/ABC1234" })).to eq("code" => 0, "msg" => "")
+
+    result = provider.raw("/json/lottery_type")
+    expect(result).to eq("code" => 0, "msg" => "", "data" => [{ "type" => 11, "name" => "特別獎(1,000萬)" }])
+    expect(amego.form["data"]).to eq("")
   end
 end

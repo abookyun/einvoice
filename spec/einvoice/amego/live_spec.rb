@@ -145,6 +145,13 @@ RSpec.describe "Amego live API", :live do
     expect(provider.validate_carrier({ type: "MOBILE_BARCODE", code: "/ZZZZZZZ" })).to be(false)
   end
 
+  it "reaches no-data endpoints through #raw" do
+    result = provider.raw("/json/lottery_type")
+    expect(result["code"]).to eq(0)
+    expect(result["data"]).to be_an(Array).and be_any
+    expect(result["data"].first).to include("type", "name")
+  end
+
   it "maps unknown invoices and allowances to NotFoundError" do
     expect { provider.query({ invoice: "ZZ00000000" }) }.to raise_error(Einvoice::NotFoundError)
     expect { provider.void({ invoice: "ZZ00000000", reason: "整合測試" }) }

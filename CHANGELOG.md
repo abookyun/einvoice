@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **`Amego::Client#request` and `Amego::Provider#raw` support no-data endpoints.** Omitting `payload` or passing `nil` now sends an empty `data` string (`""`) and signs over it, allowing calls to endpoints such as `/json/lottery_type`.
+
 ## [2.0.0.beta1] - 2026-12-02
 
 2.0 moves to `main`. The API may still change before 2.0.0. From 2.0.0 on, the gem follows Semantic Versioning, with the limits that the README lists.

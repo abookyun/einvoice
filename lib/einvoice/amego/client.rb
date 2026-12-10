@@ -40,8 +40,10 @@ module Einvoice
 
       # POST +payload+ to +path+ (for example +"/json/f0401"+) and return the
       # parsed response body, with +code+ 0. Any other +code+ raises.
-      def request(path, payload)
-        data = JSON.generate(payload)
+      # +payload+ may be omitted or +nil+ for endpoints without a +data+ payload
+      # (such as +"/json/lottery_type"+), which expect an empty +data+ string.
+      def request(path, payload = nil)
+        data = payload.nil? ? "" : JSON.generate(payload)
         time = @clock.call.to_i.to_s
         form = { "invoice" => @ban, "data" => data, "time" => time, "sign" => sign(data, time) }
         read(send_request(path, form))

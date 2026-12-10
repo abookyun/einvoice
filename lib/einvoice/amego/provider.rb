@@ -51,13 +51,14 @@ module Einvoice
         Client::PROVIDER
       end
 
-      # Call any Amego path with a raw payload, for example
+      # Call any Amego path with an optional raw payload, for example
       #
       #   provider.raw("/json/barcode", { barCode: "/ABC1234" })
+      #   provider.raw("/json/lottery_type")
       #
       # The signing and the error mapping are applied as usual. Brace the Hash:
       # an unbraced one is read as keyword arguments.
-      def raw(path, payload)
+      def raw(path, payload = nil)
         @client.request(path, payload)
       end
 
