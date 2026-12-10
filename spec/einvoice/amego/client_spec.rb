@@ -121,4 +121,49 @@ RSpec.describe Einvoice::Amego::Client do
       expect(described_class.encode_form("data" => "a b+c")).to eq("data=a%20b%2Bc")
     end
   end
+
+  describe "Einvoice::Amego.sandbox? and #sandbox?" do
+    it "identifies the published shared test credentials" do
+      expect(Einvoice::Amego.sandbox?(**Einvoice::Amego::SANDBOX)).to be(true)
+      expect(Einvoice::Amego.sandbox?(ban: "12345678")).to be(true)
+      expect(Einvoice::Amego.sandbox?(ban: "53538851", app_key: Einvoice::Amego::SANDBOX[:app_key])).to be(true)
+      expect(Einvoice::Amego.sandbox?(ban: "53538851", app_key: "prod-key")).to be(false)
+
+      expect(described_class.new(**Einvoice::Amego::SANDBOX).sandbox?).to be(true)
+      expect(described_class.new(ban: "53538851", app_key: "prod-key").sandbox?).to be(false)
+    end
+  end
+
+  describe "#server_time" do
+    it "fetches GET /json/time without signing and returns a Time in Taipei (+08:00)" do
+      stub_request(:get, "https://amego.test/json/time")
+        .to_return(status: 200, headers: { "Content-Type" => "application/json" },
+                   body: JSON.generate("timestamp" => 1_796_933_797, "text" => "2026/12/11 04:16:37"))
+
+      time = client.server_time
+      expect(time).to eq(Time.at(1_796_933_797))
+      expect(time.utc_offset).to eq(8 * 3600)
+    end
+
+    it "raises NetworkError on HTTP 5xx, HTTP 429, or connection failure" do
+      stub_request(:get, "https://amego.test/json/time").to_return(status: 503, body: "<html>unavailable</html>")
+      expect { client.server_time }.to raise_error(Einvoice::NetworkError)
+
+      stub_request(:get, "https://amego.test/json/time").to_return(status: 429, body: JSON.generate("error" => "slow"))
+      expect { client.server_time }.to raise_error(Einvoice::NetworkError) { |error|
+        expect(error.reason).to eq(Einvoice::Reason::RATE_LIMITED)
+      }
+
+      stub_request(:get, "https://amego.test/json/time").to_timeout
+      expect { client.server_time }.to raise_error(Einvoice::NetworkError)
+    end
+
+    it "raises ProviderError on unexpected JSON or missing timestamp" do
+      stub_request(:get, "https://amego.test/json/time").to_return(status: 200, body: "not-json")
+      expect { client.server_time }.to raise_error(Einvoice::ProviderError, /non-JSON/)
+
+      stub_request(:get, "https://amego.test/json/time").to_return(status: 200, body: JSON.generate("ok" => true))
+      expect { client.server_time }.to raise_error(Einvoice::ProviderError, /unexpected time/)
+    end
+  end
 end

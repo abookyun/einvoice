@@ -38,6 +38,28 @@ module Einvoice
       end
       alias to_s inspect
 
+      def sandbox?
+        Amego.sandbox?(ban: @ban, app_key: @app_key)
+      end
+
+      # Fetch Amego's server clock via +GET /json/time+ (unsigned, no +code+
+      # envelope) and return it as a {Time} in Taipei (+08:00).
+      def server_time
+        build_get = lambda do |uri|
+          Net::HTTP::Get.new(uri.request_uri).tap { |get| get["Accept"] = "application/json" }
+        end
+        perform_request("/json/time", build_get) do |response|
+          body = parse_json(response)
+          seconds = body.is_a?(Hash) && Integer(body["timestamp"].to_s, 10, exception: false)
+          unless seconds
+            raise_for_status!(response)
+            raise ProviderError.new("Amego returned an unexpected time response", provider: PROVIDER, raw: body)
+          end
+
+          Time.at(seconds).getlocal(Taipei::OFFSET)
+        end
+      end
+
       # POST +payload+ to +path+ (for example +"/json/f0401"+) and return the
       # parsed response body, with +code+ 0. Any other +code+ raises.
       # +payload+ may be omitted or +nil+ for endpoints without a +data+ payload
@@ -62,19 +84,26 @@ module Einvoice
       private
 
       def send_request(path, form)
+        build_post = lambda do |uri|
+          post = Net::HTTP::Post.new(uri.request_uri)
+          post["Content-Type"] = "application/x-www-form-urlencoded"
+          post["Accept"] = "application/json"
+          post.body = self.class.encode_form(form)
+          post
+        end
+        perform_request(path, build_post) { |response| parse(response) }
+      end
+
+      def perform_request(path, build_request)
         uri = URI("#{@base_url}#{path}")
         http = Net::HTTP.new(uri.host, uri.port)
         http.use_ssl = uri.scheme == "https"
         http.open_timeout = @timeout
         http.read_timeout = @timeout
 
-        post = Net::HTTP::Post.new(uri.request_uri)
-        post["Content-Type"] = "application/x-www-form-urlencoded"
-        post["Accept"] = "application/json"
-        post.body = self.class.encode_form(form)
         response = nil
-        http.request(post) { |res| (response = res).read_body }
-        parse(response)
+        http.request(build_request.call(uri)) { |res| (response = res).read_body }
+        yield(response)
       rescue *Error::NETWORK_ERRORS => e
         raise NetworkError.for_failure(e, provider: PROVIDER, name: "Amego", response: response)
       end
@@ -84,11 +113,15 @@ module Einvoice
       # HTTP 429 and 5xx are a NetworkError, so the caller can retry
       # (docs/providers/README.md, "The unified model").
       def parse(response)
-        body = JSON.parse(response.body.to_s)
+        body = parse_json(response)
         return body if body.is_a?(Hash) && body.key?("code")
 
         raise_for_status!(response)
         body
+      end
+
+      def parse_json(response)
+        JSON.parse(response.body.to_s)
       rescue JSON::ParserError => e
         raise_for_status!(response)
         raise ProviderError.new("Amego returned a non-JSON response (HTTP #{response.code})",

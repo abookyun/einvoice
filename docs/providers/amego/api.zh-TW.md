@@ -55,7 +55,7 @@ Amego 會在它那一端對 POST 資料做一次 URL decode。`/json/time` 回�
 
 沒有加密。`sign` 只證明呼叫端知道 App Key。
 
-**API 的限制。** payload 是明文 JSON，所以買方資料只靠 TLS 保護。`sign` 用的是 MD5，回應則完全沒有簽章。測試和正式環境共用同一台主機，只靠帳號區分。如果應用程式不小心用了共用的測試帳號，開出的會是測試發票，而且不會有任何錯誤。
+**API 的限制。** payload 是明文 JSON，所以買方資料只靠 TLS 保護。`sign` 用的是 MD5，回應則完全沒有簽章。測試和正式環境共用同一台主機，只靠帳號區分。如果應用程式不小心用了共用的測試帳號，開出的會是測試發票，而且不會有任何錯誤 — 建議在正式環境設定用 `Einvoice::Amego.sandbox?(ban:, app_key:)` 或 `provider.sandbox?` 防呆。
 
 ### 2.3 回應
 
@@ -152,9 +152,15 @@ Amego 對實際送出的字串計算簽章。JSON 的排版也是輸入的一部
 | `/json/lottery_status`、`/json/lottery_type` | 某一期的中獎發票、獎項代碼 |
 | `/json/barcode` | 手機條碼是否已登記 |
 | `/json/ban_query` | 統一編號對應的公司名稱 |
-| `/json/track_all`、`/json/track_get`、`/json/track_status` | 字軌：列表、取號（只限 API 配號）、狀態 |
+| `/json/track_all`、`/json/track_get`、`/json/track_status` | 字軌：列表（`Provider#remaining_tracks` 可計算使用中的`自動配號`剩餘張數）、取號（只限 API 配號）、狀態 |
 | `/json/f0401_custom` | 用賣方自己的號碼、日期、時間和隨機碼開立 |
-| `/json/time` | 伺服器時間 |
+| `/json/time` | 伺服器時間（`Provider#server_time` / `Client#server_time`，無簽章 GET 且沒有 `code` 外層）`[live]` |
+
+**實務操作方式：**
+
+- **時鐘校正：** `provider.server_time` 會透過 `GET /json/time` 回傳台北時區的 `Time`。若主機時間偏移超過 ±60 秒（`code: 15`、`STALE_TIMESTAMP`），可在建立 `Provider` / `Client` 時傳入 `clock: -> { Time.now + offset }`。
+- **唯讀憑證驗證：** 呼叫 `provider.raw("/json/invoice_status", [{ "InvoiceNumber" => "AA00000000" }])`（憑證正確時會回傳 `code: 0` 與 `type: "NOT_FOUND"` `[live]`，憑證或權限錯誤則丟出 `AuthError`：`11`/`12`/`13`/`14`/`16`/`19`/`22`），不會消耗發票號碼。
+- **自動配號字軌餘額：** `/json/track_all` 需傳入西元年 `Year` 與 `0`..`5` 的期別 `Period`，回傳三層結構 `[live]`。`provider.remaining_tracks(date:, track_api_code: "")` 會加總使用中（`status: 1`）的 `category: 1`（自動配號）葉節點（`now == ""` 為 `end - start + 1`，否則為 `end - now`）。`/json/track_status` 只會回傳 `category: 2`（API 配號）。
 
 發票號碼有兩種配號方式 `[info 70]`：
 

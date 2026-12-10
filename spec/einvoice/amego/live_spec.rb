@@ -164,6 +164,17 @@ RSpec.describe "Amego live API", :live do
     expect(result["data"].first).to include("type", "name")
   end
 
+  it "checks sandbox credentials, server_time, and remaining_tracks" do
+    expect(provider.sandbox?).to be(true)
+
+    server_time = provider.server_time
+    expect(server_time).to be_a(Time)
+    expect(server_time.utc_offset).to eq(8 * 3600)
+    expect(server_time).to be_within(300).of(Time.now)
+
+    expect(provider.remaining_tracks).to be_an(Integer).and be >= 0
+  end
+
   it "maps unknown invoices and allowances to NotFoundError" do
     expect { provider.query({ invoice: "ZZ00000000" }) }.to raise_error(Einvoice::NotFoundError)
     expect { provider.void({ invoice: "ZZ00000000", reason: "整合測試" }) }

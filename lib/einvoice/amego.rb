@@ -23,5 +23,12 @@ module Einvoice
       ban: "12345678",
       app_key: "sHeq7t8G1wiQvhAuIM27"
     }.freeze
+
+    # True when +ban+ (or +app_key+, if given) matches Amego's published shared
+    # test account ({SANDBOX}). Because Amego uses a single host for test and
+    # production, production integrations can call this to reject test keys.
+    def self.sandbox?(ban:, app_key: nil)
+      ban.to_s == SANDBOX[:ban] || (!app_key.nil? && app_key.to_s == SANDBOX[:app_key])
+    end
   end
 end

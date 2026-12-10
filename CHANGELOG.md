@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Amego operational helpers.** Added `Einvoice::Amego.sandbox?(ban:, app_key: nil)` / `#sandbox?` to guard production configurations against the shared test credentials, `#server_time` for the unsigned `GET /json/time` endpoint, and `Amego::Provider#remaining_tracks` to sum active auto-assigned (`自動配號`) invoice track balances from `/json/track_all`.
+
 ### Fixed
 - **`Amego::Client#request` and `Amego::Provider#raw` support no-data endpoints.** Omitting `payload` or passing `nil` now sends an empty `data` string (`""`) and signs over it, allowing calls to endpoints such as `/json/lottery_type`.
 - **`Amego::Errors` classification gaps.** Fixed `3040192` (print format generation error) being misclassified as `ValidationError` instead of `ProviderError`; added `ALLOWANCE_FIELD_ERRORS` (`4040112..4040145`) and missing `g0401`/`f0501`/`g0501` conflict/validation mappings; attached `Reason::PAST_DEADLINE` to code `51`; and mapped `9000113` to `NotFoundError` with `Reason::CARRIER_NOT_REGISTERED` while keeping `validate_carrier` returning `false`.

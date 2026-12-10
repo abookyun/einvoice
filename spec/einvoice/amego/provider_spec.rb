@@ -279,4 +279,37 @@ RSpec.describe Einvoice::Amego::Provider, "adapter details" do
       }
     expect(provider.validate_carrier({ type: "MOBILE_BARCODE", code: FakeAmego::UNREGISTERED })).to be(false)
   end
+
+  describe "#sandbox? and #server_time" do
+    it "delegates sandbox? and server_time to the client" do
+      expect(described_class.new(**Einvoice::Amego::SANDBOX).sandbox?).to be(true)
+      expect(described_class.new(ban: "53538851", app_key: "prod-key").sandbox?).to be(false)
+
+      time = provider.server_time
+      expect(time).to be_a(Time)
+      expect(time.utc_offset).to eq(8 * 3600)
+    end
+  end
+
+  describe "#remaining_tracks" do
+    it "sums active auto-assigned leaves for the period and default TrackApiCode" do
+      expect(provider.remaining_tracks(date: Date.new(2026, 12, 11))).to eq(110)
+      expect(amego.path).to eq("/json/track_all")
+      expect(amego.data).to eq("Year" => 2026, "Period" => 5)
+    end
+
+    it "filters by track_api_code and maps each bimonthly period (0..5)" do
+      expect(provider.remaining_tracks(date: Date.new(2026, 1, 15), track_api_code: "WYI")).to eq(40)
+      expect(amego.data).to eq("Year" => 2026, "Period" => 0)
+    end
+
+    it "raises ProviderError when Amego returns an invalid range or position" do
+      stub_request(:post, "#{FakeAmego::BASE_URL}/json/track_all").to_return(
+        body: JSON.generate("code" => 0, "msg" => "",
+                            "data" => [{ "layer" => 3, "category" => 1, "status" => 1, "TrackApiCode" => "",
+                                         "start" => "00000100", "end" => "00000010", "now" => "" }])
+      )
+      expect { provider.remaining_tracks }.to raise_error(Einvoice::ProviderError, /invalid track range/)
+    end
+  end
 end

@@ -51,6 +51,31 @@ module Einvoice
         Client::PROVIDER
       end
 
+      def sandbox?
+        @client.sandbox?
+      end
+
+      # Fetch Amego's server clock as a Taipei (+08:00) {Time}.
+      def server_time
+        @client.server_time
+      end
+
+      # Remaining auto-assigned (自動配號) invoice numbers for +date+'s
+      # bimonthly period. Counts active (+status: 1+) +category: 1+ leaves in
+      # +/json/track_all+ matching +track_api_code+ (default +""+, the pool
+      # used by +/json/f0401+ when +TrackApiCode+ is omitted).
+      def remaining_tracks(date: Taipei.date(@clock.call), track_api_code: "")
+        target_date = Taipei.date(date, field: "date", provider: name)
+        period = (target_date.month - 1) / 2
+        result = @client.request("/json/track_all", { "Year" => target_date.year, "Period" => period })
+        pool = track_api_code.to_s
+        track_leaves(result["data"]).sum do |leaf|
+          next 0 unless leaf["category"].to_i == 1 && leaf["status"].to_i == 1 && leaf["TrackApiCode"].to_s == pool
+
+          leaf_remaining(leaf)
+        end
+      end
+
       # Call any Amego path with an optional raw payload, for example
       #
       #   provider.raw("/json/barcode", { barCode: "/ABC1234" })
@@ -267,6 +292,30 @@ module Einvoice
 
         hour, minute, second = time.to_s.split(":").map(&:to_i)
         Time.new(*match.captures.map(&:to_i), hour.to_i, minute.to_i, second.to_i, "+08:00")
+      end
+
+      def track_leaves(nodes)
+        Array(nodes).flat_map do |node|
+          next [] unless node.is_a?(Hash)
+
+          node["layer"].to_i == 3 ? [node] : track_leaves(node["data"])
+        end
+      end
+
+      def leaf_remaining(leaf)
+        start_num = Integer(leaf["start"].to_s, 10, exception: false)
+        end_num = Integer(leaf["end"].to_s, 10, exception: false)
+        if start_num.nil? || end_num.nil? || end_num < start_num
+          raise ProviderError.new("Amego returned an invalid track range", provider: name, raw: leaf)
+        end
+
+        now_str = leaf["now"].to_s
+        return end_num - start_num + 1 if now_str.empty?
+
+        now_num = Integer(now_str, 10, exception: false)
+        raise ProviderError.new("Amego returned an invalid track position", provider: name, raw: leaf) if now_num.nil?
+
+        [end_num - now_num, 0].max
       end
     end
   end
