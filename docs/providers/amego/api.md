@@ -554,7 +554,7 @@ Common codes:
 | `21` | Too many users, try later | `ProviderError` | `RATE_LIMITED` |
 | `22` | API access not applied for | `AuthError` | `NOT_ENROLLED` |
 | `23` | This API takes an array | `ValidationError` | |
-| `51` | Past the 180-day query limit | `ProviderError` | |
+| `51` | Past the 180-day query limit | `ProviderError` | `PAST_DEADLINE` |
 | `71` | Not found | `NotFoundError` | |
 | `99` | Other error, with a message | `ProviderError` | |
 
@@ -571,39 +571,52 @@ Common codes:
 | `3040172` to `3040178` | An amount or total does not add up | `ValidationError` | |
 | `3040179` | Clearance mark missing for zero rate | `ValidationError` | |
 | `3040191` | Cannot get the next number | `NumberExhaustedError` | |
+| `3040192` | Failed to generate print format | `ProviderError` | |
 
 `f0501` codes:
 
 | Code | Meaning | Unified error | `Reason` |
 | --- | --- | --- | --- |
 | `3050111` | Invoice number wrong | `ValidationError` | |
+| `3050112` | `data` must be an array | `ValidationError` | |
 | `3050113` | Reason longer than 20 | `ValidationError` | |
 | `3050121` | Invoice is still being issued | `ConflictError` | `RETRY_LATER` |
 | `3050122` | Already voided | `ConflictError` | `ALREADY_VOIDED` |
 | `3050123` | Already cancelled | `ConflictError` | |
+| `3050124` | Wrong invoice type | `ConflictError` | |
 | `3050125` | Invoice does not exist | `NotFoundError` | |
 | `3050126` | Past the time limit for changes | `ConflictError` | `PAST_DEADLINE` |
 | `3050131` | Waiting for a queued issue, void or cancel | `ConflictError` | `RETRY_LATER` |
 | `3050141` | Invoice has an allowance | `ConflictError` | `VOID_BLOCKED_BY_ALLOWANCE` |
 
-`g0401` codes are `4040xxx`:
+`g0401` codes are `4040xxx`. `4040112` to `4040145` are field and format errors: `ValidationError`.
 
 | Code | Meaning | Unified error | `Reason` |
 | --- | --- | --- | --- |
 | `4040145` | `AllowanceType` `1` not allowed | `ValidationError` | |
 | `4040151` | Wrong original invoice date | `ValidationError` | |
+| `4040152` | Original invoice still being issued | `ConflictError` | `RETRY_LATER` |
 | `4040153` | Original invoice voided | `ConflictError` | `ALLOWANCE_BLOCKED_BY_VOID` |
 | `4040154` | Original invoice cancelled | `ConflictError` | |
+| `4040155` | Wrong original invoice type | `ConflictError` | |
 | `4040156` | Original invoice does not exist | `NotFoundError` | |
 | `4040157` | Buyer 統一編號 differs from the invoice | `ValidationError` | |
+| `4040158` | Original invoice has a queued change | `ConflictError` | `RETRY_LATER` |
+| `4040159` | Original invoice not permitted for allowance | `ConflictError` | |
 | `4040161` | Allowance number already used | `ConflictError` | `DUPLICATE_ALLOWANCE` |
+| `4040162` | Allowance number already voided | `ConflictError` | |
+| `4040163` | Wrong allowance type | `ConflictError` | |
 | `4040171`, `4040173` | Allowance more than the invoice total | `ValidationError` | |
 
 `g0501` codes:
 
 | Code | Meaning | Unified error | `Reason` |
 | --- | --- | --- | --- |
+| `4050112` | `data` must be an array | `ValidationError` | |
+| `4050121` | `CancelAllowanceNumber` error | `ValidationError` | |
+| `4050131` | Allowance still being issued | `ConflictError` | `RETRY_LATER` |
 | `4050132` | Already voided | `ConflictError` | `ALREADY_VOIDED` |
+| `4050133` | Wrong allowance type | `ConflictError` | |
 | `4050134` | Allowance does not exist | `NotFoundError` | |
 | `4050135` | Past the time limit | `ConflictError` | `PAST_DEADLINE` |
 | `4050141` | Waiting for a queued change | `ConflictError` | `RETRY_LATER` |
@@ -614,9 +627,9 @@ Common codes:
 | --- | --- | --- | --- |
 | `9000111` | Barcode empty | `ValidationError` | |
 | `9000112` | Barcode format wrong | `ValidationError` | |
-| `9000113` | Barcode does not exist | | |
+| `9000113` | Barcode does not exist | `NotFoundError` | `CARRIER_NOT_REGISTERED` |
 
-For a carrier check, `9000113` means "not registered", not an error, so it has no class. A barcode that is not registered gave `9000113` `[live]`.
+`validate_carrier` catches `9000113` and returns `false` ("not registered"), while `raw("/json/barcode", ...)` raises `NotFoundError` with `CARRIER_NOT_REGISTERED`. A barcode that is not registered gave `9000113` `[live]`.
 
 ## 7. Open questions
 

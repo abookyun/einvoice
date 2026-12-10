@@ -270,4 +270,13 @@ RSpec.describe Einvoice::Amego::Provider, "adapter details" do
     expect(result).to eq("code" => 0, "msg" => "", "data" => [{ "type" => 11, "name" => "特別獎(1,000萬)" }])
     expect(amego.form["data"]).to eq("")
   end
+
+  it "maps unregistered barcode 9000113 to NotFoundError on #raw while validate_carrier returns false" do
+    expect { provider.raw("/json/barcode", { barCode: FakeAmego::UNREGISTERED }) }
+      .to raise_error(Einvoice::NotFoundError) { |error|
+        expect(error.reason).to eq(Einvoice::Reason::CARRIER_NOT_REGISTERED)
+        expect(error.raw_code).to eq("9000113")
+      }
+    expect(provider.validate_carrier({ type: "MOBILE_BARCODE", code: FakeAmego::UNREGISTERED })).to be(false)
+  end
 end

@@ -556,7 +556,7 @@ MIG 的代碼：`1` 應稅、`2` 零稅率、`3` 免稅、`4` 特種稅率、`9`
 | `21` | 使用人數過多，請稍後再試 | `ProviderError` | `RATE_LIMITED` |
 | `22` | 尚未申請 API | `AuthError` | `NOT_ENROLLED` |
 | `23` | 這個 API 需要陣列 | `ValidationError` | |
-| `51` | 超過 180 天查詢期限 | `ProviderError` | |
+| `51` | 超過 180 天查詢期限 | `ProviderError` | `PAST_DEADLINE` |
 | `71` | 查無資料 | `NotFoundError` | |
 | `99` | 其他錯誤，附訊息 | `ProviderError` | |
 
@@ -573,39 +573,52 @@ MIG 的代碼：`1` 應稅、`2` 零稅率、`3` 免稅、`4` 特種稅率、`9`
 | `3040172` 到 `3040178` | 金額或總計加總不符 | `ValidationError` | |
 | `3040179` | 零稅率缺少通關方式 | `ValidationError` | |
 | `3040191` | 無法取得下一個號碼 | `NumberExhaustedError` | |
+| `3040192` | 取得發票列印格式錯誤 | `ProviderError` | |
 
 `f0501` 的代碼：
 
 | 代碼 | 意思 | Unified 錯誤 | `Reason` |
 | --- | --- | --- | --- |
 | `3050111` | 發票號碼錯誤 | `ValidationError` | |
+| `3050112` | `data` 應為陣列 | `ValidationError` | |
 | `3050113` | 原因超過 20 字 | `ValidationError` | |
 | `3050121` | 發票還在開立中 | `ConflictError` | `RETRY_LATER` |
 | `3050122` | 已作廢 | `ConflictError` | `ALREADY_VOIDED` |
 | `3050123` | 已註銷 | `ConflictError` | |
+| `3050124` | 發票類型錯誤 | `ConflictError` | |
 | `3050125` | 發票不存在 | `NotFoundError` | |
 | `3050126` | 超過可變更的期限 | `ConflictError` | `PAST_DEADLINE` |
 | `3050131` | 等待佇列中的開立、作廢或註銷 | `ConflictError` | `RETRY_LATER` |
 | `3050141` | 發票已有折讓 | `ConflictError` | `VOID_BLOCKED_BY_ALLOWANCE` |
 
-`g0401` 的代碼是 `4040xxx`：
+`g0401` 的代碼是 `4040xxx`。`4040112` 到 `4040145` 為欄位與格式錯誤：`ValidationError`。
 
 | 代碼 | 意思 | Unified 錯誤 | `Reason` |
 | --- | --- | --- | --- |
 | `4040145` | 不允許 `AllowanceType` `1` | `ValidationError` | |
 | `4040151` | 原發票日期錯誤 | `ValidationError` | |
+| `4040152` | 原發票還在開立中 | `ConflictError` | `RETRY_LATER` |
 | `4040153` | 原發票已作廢 | `ConflictError` | `ALLOWANCE_BLOCKED_BY_VOID` |
 | `4040154` | 原發票已註銷 | `ConflictError` | |
+| `4040155` | 原發票類型錯誤 | `ConflictError` | |
 | `4040156` | 原發票不存在 | `NotFoundError` | |
 | `4040157` | 買方統一編號和發票不同 | `ValidationError` | |
+| `4040158` | 原發票有未處理的排程 | `ConflictError` | `RETRY_LATER` |
+| `4040159` | 原發票無權限折讓 | `ConflictError` | |
 | `4040161` | 折讓單號已使用 | `ConflictError` | `DUPLICATE_ALLOWANCE` |
+| `4040162` | 指定折讓單號已存在作廢折讓 | `ConflictError` | |
+| `4040163` | 折讓類型錯誤 | `ConflictError` | |
 | `4040171`、`4040173` | 折讓金額超過發票總額 | `ValidationError` | |
 
 `g0501` 的代碼：
 
 | 代碼 | 意思 | Unified 錯誤 | `Reason` |
 | --- | --- | --- | --- |
+| `4050112` | `data` 應為陣列 | `ValidationError` | |
+| `4050121` | `CancelAllowanceNumber` 錯誤 | `ValidationError` | |
+| `4050131` | 折讓開立中 | `ConflictError` | `RETRY_LATER` |
 | `4050132` | 已作廢 | `ConflictError` | `ALREADY_VOIDED` |
+| `4050133` | 折讓類型錯誤 | `ConflictError` | |
 | `4050134` | 折讓不存在 | `NotFoundError` | |
 | `4050135` | 超過期限 | `ConflictError` | `PAST_DEADLINE` |
 | `4050141` | 等待佇列中的變更 | `ConflictError` | `RETRY_LATER` |
@@ -616,9 +629,9 @@ MIG 的代碼：`1` 應稅、`2` 零稅率、`3` 免稅、`4` 特種稅率、`9`
 | --- | --- | --- | --- |
 | `9000111` | 條碼空白 | `ValidationError` | |
 | `9000112` | 條碼格式錯誤 | `ValidationError` | |
-| `9000113` | 條碼不存在 | | |
+| `9000113` | 條碼不存在 | `NotFoundError` | `CARRIER_NOT_REGISTERED` |
 
-做載具檢查時，`9000113` 表示「未登記」，不是錯誤，所以沒有錯誤類別。未登記的手機條碼回傳了 `9000113` `[live]`。
+做載具檢查時，`validate_carrier` 會攔截 `9000113` 並回傳 `false`（「未登記」），而直接呼叫 `raw("/json/barcode", ...)` 則會丟出帶有 `CARRIER_NOT_REGISTERED` 的 `NotFoundError`。未登記的手機條碼回傳了 `9000113` `[live]`。
 
 ## 7. 待解問題
 
