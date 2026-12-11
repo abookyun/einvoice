@@ -53,7 +53,7 @@ Some APIs take an array in `data`, for example `f0501`, `g0401` and `g0501`. Oth
 
 There is no encryption. The `sign` only proves that the caller knows the App Key.
 
-**Limits of the API.** The payload is plain JSON, so only TLS protects the buyer's data. The `sign` is MD5, and the response has no signature at all. Test and production share one host, and only the credentials pick the account. An app that ships the shared test account by mistake issues test invoices, with no error — guard production configs with `Einvoice::Amego.sandbox?(ban:, app_key:)` or `provider.sandbox?`.
+**Limits of the API.** The payload is plain JSON, so only TLS protects the buyer's data. The `sign` is MD5, and the response has no signature at all. Test and production share one host, and only the credentials pick the account. An app that ships the shared test account by mistake issues test invoices, with no error. Pass `mode: :production` when initializing `Provider` / `Client` with real keys, and call `Einvoice::Amego.sandbox?(ban:, app_key:)` when saving settings.
 
 ### 2.3 Response
 
@@ -150,15 +150,15 @@ Other endpoints. An adapter can reach them through a `raw` method:
 | `/json/lottery_status`, `/json/lottery_type` | Winning invoices for a period, prize codes |
 | `/json/barcode` | Is a mobile barcode registered |
 | `/json/ban_query` | Company name for a 統一編號 |
-| `/json/track_all`, `/json/track_get`, `/json/track_status` | Tracks: list (`Provider#remaining_tracks` reads active `自動配號` balance), take a range (API 配號 only), status |
+| `/json/track_all`, `/json/track_get`, `/json/track_status` | Tracks: list (`Provider#remaining_numbers` reads active `自動配號` balance), take a range (API 配號 only), status |
 | `/json/f0401_custom` | Issue with the seller's own number, date, time and random code |
 | `/json/time` | Server time (`Provider#server_time` / `Client#server_time`, unsigned GET with no `code` envelope) `[live]` |
 
 **Operational recipes:**
 
 - **Clock sync:** `provider.server_time` fetches `GET /json/time` as a Taipei `Time`. Pass `clock: -> { Time.now + offset }` when initializing `Provider` / `Client` if your host clock drifts past ±60 seconds (`code: 15`, `STALE_TIMESTAMP`).
-- **Read-only credential check:** call `provider.raw("/json/invoice_status", [{ "InvoiceNumber" => "AA00000000" }])` (returns `code: 0` with `type: "NOT_FOUND"` for valid credentials `[live]`, or raises `AuthError` for `11`/`12`/`13`/`14`/`16`/`19`/`22`), without consuming an invoice number.
-- **Auto-assigned track balance:** `/json/track_all` takes Gregorian `Year` and 0-indexed bimonthly `Period` (`0`..`5`), returning a 3-layer tree `[live]`. `provider.remaining_tracks(date:, track_api_code: "")` sums active (`status: 1`) `category: 1` (`自動配號`) leaves whose `TrackApiCode` matches `track_api_code` (`end - start + 1` when `now == ""`, else `end - now`). By default `track_api_code: ""` counts only the default (empty-code) pool; if you issue with a `track_api_code` (via `provider_options`), pass the same `track_api_code:` here to check that pool's balance. `/json/track_status` only returns `category: 2` (`API 配號`).
+- **Read-only credential check:** call `provider.raw("/json/invoice_status", [{ "InvoiceNumber" => "AA00000000" }])` (returns `code: 0` with `type: "NOT_FOUND"` for valid credentials `[live]`, or raises `AuthError` for `11`/`12`/`13`/`14`/`16`/`19`/`22` `[live: 16]`), without consuming an invoice number.
+- **Auto-assigned track balance:** `/json/track_all` takes Gregorian `Year` and 0-indexed bimonthly `Period` (`0`..`5`), returning a 3-layer tree `[live]`. `provider.remaining_numbers(date:, track_api_code: "")` sums active (`status: 1`) `category: 1` (`自動配號`) leaves whose `TrackApiCode` matches `track_api_code` (`end - start + 1` when `now == ""`, else `end - now`). By default `track_api_code: ""` counts only the default (empty-code) pool; if you issue with a `track_api_code` (via `provider_options`), pass the same `track_api_code:` here to check that pool's balance. `/json/track_status` only returns `category: 2` (`API 配號`).
 
 There are two ways to number invoices `[info 70]`:
 

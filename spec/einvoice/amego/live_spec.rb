@@ -20,8 +20,10 @@ RSpec.describe "Amego live API", :live do
   end
 
   let(:provider) do
-    Einvoice::Amego::Provider.new(ban: ENV.fetch("AMEGO_BAN", Einvoice::Amego::SANDBOX[:ban]),
-                                  app_key: ENV.fetch("AMEGO_APP_KEY", Einvoice::Amego::SANDBOX[:app_key]))
+    ban = ENV.fetch("AMEGO_BAN", Einvoice::Amego::SANDBOX[:ban])
+    app_key = ENV.fetch("AMEGO_APP_KEY", Einvoice::Amego::SANDBOX[:app_key])
+    mode = Einvoice::Amego.sandbox?(ban: ban, app_key: app_key) ? Einvoice::ProviderMode::TEST : Einvoice::ProviderMode::PRODUCTION
+    Einvoice::Amego::Provider.new(ban: ban, app_key: app_key, mode: mode)
   end
 
   # The test account is shared with every other developer, so ids must not
@@ -164,20 +166,13 @@ RSpec.describe "Amego live API", :live do
     expect(result["data"].first).to include("type", "name")
   end
 
-  it "checks sandbox credentials, server_time, remaining_tracks, and operational raw endpoints" do
-    expect(provider.sandbox?).to be(true) unless ENV["AMEGO_BAN"] || ENV["AMEGO_APP_KEY"]
-
+  it "fetches server_time, remaining_numbers, and track_all" do
     server_time = provider.server_time
     expect(server_time).to be_a(Time)
     expect(server_time.utc_offset).to eq(8 * 3600)
     expect(server_time).to be_within(300).of(Time.now)
 
-    expect(provider.remaining_tracks).to be_an(Integer).and be >= 0
-
-    status = provider.raw("/json/invoice_status", [{ "InvoiceNumber" => "AA00000000" }])
-    expect(status["code"]).to eq(0)
-    expect(status["data"]).to be_an(Array)
-    expect(status["data"].first).to include("type" => "NOT_FOUND")
+    expect(provider.remaining_numbers).to be_an(Integer).and be >= 0
 
     today = Einvoice::Taipei.date(Time.now)
     tracks = provider.raw("/json/track_all", { "Year" => today.year, "Period" => (today.month - 1) / 2 })
@@ -188,6 +183,15 @@ RSpec.describe "Amego live API", :live do
     layer2 = layer1["data"].first
     expect(layer2["layer"]).to eq(2)
     expect(layer2["data"].first["layer"]).to eq(3)
+  end
+
+  it "checks credentials without using an invoice number" do
+    status = provider.raw("/json/invoice_status", [{ "InvoiceNumber" => "AA00000000" }])
+    expect(status["data"].first["type"]).to eq("NOT_FOUND")
+
+    wrong = Einvoice::Amego::Provider.new(ban: Einvoice::Amego::SANDBOX[:ban], app_key: "wrong-key")
+    expect { wrong.raw("/json/invoice_status", [{ "InvoiceNumber" => "AA00000000" }]) }
+      .to raise_error(Einvoice::AuthError) { |error| expect(error.raw_code).to eq("16") }
   end
 
   it "maps unknown invoices and allowances to NotFoundError" do

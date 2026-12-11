@@ -37,7 +37,13 @@ RSpec.describe Einvoice::Amego::Client do
   end
 
   it "defaults to Amego's one host" do
-    expect(described_class.new(ban: "1", app_key: "k").base_url).to eq("https://invoice-api.amego.tw")
+    sandbox = described_class.new(**Einvoice::Amego::SANDBOX)
+    expect(sandbox.base_url).to eq("https://invoice-api.amego.tw")
+    expect(sandbox.mode).to eq(Einvoice::ProviderMode::TEST)
+
+    prod = described_class.new(ban: "53538851", app_key: "prod-key", mode: Einvoice::ProviderMode::PRODUCTION)
+    expect(prod.base_url).to eq("https://invoice-api.amego.tw")
+    expect(prod.mode).to eq(Einvoice::ProviderMode::PRODUCTION)
   end
 
   describe "#request" do
@@ -122,15 +128,27 @@ RSpec.describe Einvoice::Amego::Client do
     end
   end
 
-  describe "Einvoice::Amego.sandbox? and #sandbox?" do
+  describe "Einvoice::Amego.sandbox? and mode:" do
     it "identifies the published shared test credentials" do
       expect(Einvoice::Amego.sandbox?(**Einvoice::Amego::SANDBOX)).to be(true)
       expect(Einvoice::Amego.sandbox?(ban: "12345678")).to be(true)
       expect(Einvoice::Amego.sandbox?(ban: "53538851", app_key: Einvoice::Amego::SANDBOX[:app_key])).to be(true)
       expect(Einvoice::Amego.sandbox?(ban: "53538851", app_key: "prod-key")).to be(false)
+    end
 
-      expect(described_class.new(**Einvoice::Amego::SANDBOX).sandbox?).to be(true)
-      expect(described_class.new(ban: "53538851", app_key: "prod-key").sandbox?).to be(false)
+    it "validates mode against the shared test account and allows a custom host in TEST mode" do
+      expect { described_class.new(ban: "53538851", app_key: "prod-key") }
+        .to raise_error(Einvoice::ValidationError, /TEST mode takes only the shared test account/)
+      expect(described_class.new(ban: "53538851", app_key: "prod-key", base_url: "https://amego.test").mode)
+        .to eq(Einvoice::ProviderMode::TEST)
+
+      expect { described_class.new(**Einvoice::Amego::SANDBOX, mode: Einvoice::ProviderMode::PRODUCTION) }
+        .to raise_error(Einvoice::ValidationError, /PRODUCTION mode refuses the shared test account/)
+      expect { described_class.new(**Einvoice::Amego::SANDBOX, mode: :production, base_url: "https://amego.test") }
+        .to raise_error(Einvoice::ValidationError, /PRODUCTION mode refuses the shared test account/)
+
+      expect { described_class.new(**Einvoice::Amego::SANDBOX, mode: :staging) }
+        .to raise_error(Einvoice::ValidationError, /Unknown Amego mode/)
     end
   end
 

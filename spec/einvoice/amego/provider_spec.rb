@@ -280,10 +280,15 @@ RSpec.describe Einvoice::Amego::Provider, "adapter details" do
     expect(provider.validate_carrier({ type: "MOBILE_BARCODE", code: FakeAmego::UNREGISTERED })).to be(false)
   end
 
-  describe "#sandbox? and #server_time" do
-    it "delegates sandbox? and server_time to the client" do
-      expect(described_class.new(**Einvoice::Amego::SANDBOX).sandbox?).to be(true)
-      expect(described_class.new(ban: "53538851", app_key: "prod-key").sandbox?).to be(false)
+  describe "mode: and #server_time" do
+    it "forwards mode: to the client and delegates server_time" do
+      expect { described_class.new(ban: "53538851", app_key: "prod-key") }
+        .to raise_error(Einvoice::ValidationError, /TEST mode/)
+      expect { described_class.new(**Einvoice::Amego::SANDBOX, mode: Einvoice::ProviderMode::PRODUCTION) }
+        .to raise_error(Einvoice::ValidationError, /PRODUCTION mode/)
+
+      prod = described_class.new(ban: "53538851", app_key: "prod-key", mode: Einvoice::ProviderMode::PRODUCTION)
+      expect(prod.client.mode).to eq(Einvoice::ProviderMode::PRODUCTION)
 
       time = provider.server_time
       expect(time).to be_a(Time)
@@ -291,15 +296,15 @@ RSpec.describe Einvoice::Amego::Provider, "adapter details" do
     end
   end
 
-  describe "#remaining_tracks" do
+  describe "#remaining_numbers" do
     it "sums active auto-assigned leaves for the period and default TrackApiCode" do
-      expect(provider.remaining_tracks(date: Date.new(2026, 12, 11))).to eq(110)
+      expect(provider.remaining_numbers(date: Date.new(2026, 12, 11))).to eq(110)
       expect(amego.path).to eq("/json/track_all")
       expect(amego.data).to eq("Year" => 2026, "Period" => 5)
     end
 
     it "filters by track_api_code and maps each bimonthly period (0..5)" do
-      expect(provider.remaining_tracks(date: Date.new(2026, 1, 15), track_api_code: "WYI")).to eq(40)
+      expect(provider.remaining_numbers(date: Date.new(2026, 1, 15), track_api_code: "WYI")).to eq(40)
       expect(amego.data).to eq("Year" => 2026, "Period" => 0)
     end
 
@@ -309,7 +314,14 @@ RSpec.describe Einvoice::Amego::Provider, "adapter details" do
                             "data" => [{ "layer" => 3, "category" => 1, "status" => 1, "TrackApiCode" => "",
                                          "start" => "00000100", "end" => "00000010", "now" => "" }])
       )
-      expect { provider.remaining_tracks }.to raise_error(Einvoice::ProviderError, /invalid track range/)
+      expect { provider.remaining_numbers }.to raise_error(Einvoice::ProviderError, /invalid track range/)
+
+      stub_request(:post, "#{FakeAmego::BASE_URL}/json/track_all").to_return(
+        body: JSON.generate("code" => 0, "msg" => "",
+                            "data" => [{ "layer" => 3, "category" => 1, "status" => 1, "TrackApiCode" => "",
+                                         "start" => "00000000", "end" => "00000099", "now" => "bad" }])
+      )
+      expect { provider.remaining_numbers }.to raise_error(Einvoice::ProviderError, /invalid track position/)
     end
   end
 end

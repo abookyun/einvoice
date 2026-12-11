@@ -237,7 +237,8 @@ require "einvoice/amego"
 
 provider = Einvoice::Amego::Provider.new(
   ban: "12345678",          # the seller's 統一編號
-  app_key: "..."            # from Amego support, server-side only
+  app_key: "...",           # from Amego support, server-side only
+  mode: :production         # :test (default) accepts only the shared test account
 )
 ```
 
@@ -247,10 +248,10 @@ provider = Einvoice::Amego::Provider.new(
 provider = Einvoice::Amego::Provider.new(**Einvoice::Amego::SANDBOX)
 ```
 
-Amego 的測試和正式環境用同一個主機，由帳號決定是哪一個環境。正式環境建議用 `Einvoice::Amego.sandbox?(ban:, app_key:)` 或 `provider.sandbox?` 做檢查，避免誤用共用的測試帳號（`12345678`）。
+Amego 的測試和正式環境用同一個主機，由帳號決定是哪一個環境，所以 `mode:` 會檢查帳號憑證：`:test`（預設）只接受共用的測試帳號，`:production` 會拒絕它。設定表單可用 `Einvoice::Amego.sandbox?(ban:, app_key:)` 檢查使用者輸入的金鑰。
 
-- **發票號碼由 Amego 配發**（自動配號）。可用 `provider.remaining_tracks` 查詢當期剩餘張數。
-- **伺服器時間**：Amego 要求請求時間與伺服器誤差在 ±60 秒內，可用 `provider.server_time` 取得伺服器時間。
+- **發票號碼由 Amego 配發**（自動配號）。可用 `provider.remaining_numbers` 查詢當期剩餘張數。
+- **時間差限制。** Amego 要求請求時間與伺服器誤差在 ±60 秒內，可用 `provider.server_time` 取得伺服器時間。
 - **作廢會進入佇列。** Amego 會馬上接受作廢，但作廢後馬上查詢，結果仍可能是已開立。
 - **折讓需要原發票的買方資料和日期。** reference 有日期和統一編號，但沒有買方名稱，所以 adapter 會先查詢原發票取得名稱。如果要省略查詢（例如超過 180 天的發票），請傳 `provider_options: { buyer_name: }`。折讓日期是今天（Asia/Taipei）。
 - **折讓單號由你指定。** `allowance_id` 會當成 Amego 的 `AllowanceNumber` 送出：最多 16 字元，同一帳號內不能重複。

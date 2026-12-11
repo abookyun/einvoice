@@ -40,19 +40,16 @@ module Einvoice
 
       attr_reader :capabilities, :client
 
-      def initialize(ban:, app_key:, base_url: Client::BASE_URL, timeout: 30, clock: -> { Time.now })
+      def initialize(ban:, app_key:, mode: ProviderMode::TEST, base_url: nil, timeout: 30, clock: -> { Time.now })
         super()
-        @client = Client.new(ban: ban, app_key: app_key, base_url: base_url, timeout: timeout, clock: clock)
+        @client = Client.new(ban: ban, app_key: app_key, mode: mode, base_url: base_url, timeout: timeout,
+                             clock: clock)
         @clock = clock
         @capabilities = CAPABILITIES
       end
 
       def name
         Client::PROVIDER
-      end
-
-      def sandbox?
-        @client.sandbox?
       end
 
       # Fetch Amego's server clock as a Taipei (+08:00) {Time}.
@@ -64,7 +61,7 @@ module Einvoice
       # bimonthly period. Counts active (+status: 1+) +category: 1+ leaves in
       # +/json/track_all+ matching +track_api_code+ (default +""+, the pool
       # used by +/json/f0401+ when +TrackApiCode+ is omitted).
-      def remaining_tracks(date: Taipei.date(@clock.call), track_api_code: "")
+      def remaining_numbers(date: Taipei.date(@clock.call), track_api_code: "")
         target_date = Taipei.date(date, field: "date", provider: name)
         period = (target_date.month - 1) / 2
         result = @client.request("/json/track_all", { "Year" => target_date.year, "Period" => period })

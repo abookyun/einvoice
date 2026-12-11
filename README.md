@@ -235,7 +235,8 @@ require "einvoice/amego"
 
 provider = Einvoice::Amego::Provider.new(
   ban: "12345678",          # the seller's 統一編號
-  app_key: "..."            # from Amego support, server-side only
+  app_key: "...",           # from Amego support, server-side only
+  mode: :production         # :test (default) accepts only the shared test account
 )
 ```
 
@@ -245,10 +246,10 @@ To try it without an account, use Amego's published test account. Every develope
 provider = Einvoice::Amego::Provider.new(**Einvoice::Amego::SANDBOX)
 ```
 
-Amego has one host for test and production. The account decides which one you use. Guard production settings with `Einvoice::Amego.sandbox?(ban:, app_key:)` or `provider.sandbox?` so the shared test credentials (`12345678`) are never used for real invoices.
+Amego has one host for test and production. The account decides which one you use, so `mode:` checks the credentials instead: `:test` (default) accepts only the shared test account, and `:production` refuses it. Check user-entered keys in a settings form with `Einvoice::Amego.sandbox?(ban:, app_key:)`.
 
-- **Amego picks the invoice number** (自動配號). Check remaining numbers for the current period with `provider.remaining_tracks`.
-- **Server time**: Amego enforces a ±60-second clock window; fetch the server clock with `provider.server_time`.
+- **Amego picks the invoice number** (自動配號). Check remaining numbers for the current period with `provider.remaining_numbers`.
+- **Clock skew.** Amego rejects timestamps more than 60 seconds from its clock. Fetch it with `provider.server_time`.
 - **A void is queued.** Amego accepts it at once, but a query right after it can still report the invoice as issued.
 - **An allowance needs the original invoice's buyer and date.** The reference has the date and the 統一編號, but not the buyer's name, so the adapter queries the invoice for it. To skip the query, pass `provider_options: { buyer_name: }`, for example for an invoice older than 180 days. The allowance date is today (Asia/Taipei).
 - **The allowance number is yours.** The adapter sends `allowance_id` as Amego's `AllowanceNumber`: at most 16 characters, and unique in the account.

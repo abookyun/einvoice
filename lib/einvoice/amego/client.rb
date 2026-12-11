@@ -19,28 +19,27 @@ module Einvoice
       # One host for test and production. The credentials pick the environment.
       BASE_URL = "https://invoice-api.amego.tw"
 
-      attr_reader :base_url, :timeout
+      attr_reader :mode, :base_url, :timeout
 
-      def initialize(ban:, app_key:, base_url: BASE_URL, timeout: 30, clock: -> { Time.now })
+      def initialize(ban:, app_key:, mode: ProviderMode::TEST, base_url: nil, timeout: 30, clock: -> { Time.now })
         if ban.to_s.empty? || app_key.to_s.empty?
           raise ValidationError.new("Amego ban and app_key are required", provider: PROVIDER)
         end
 
         @ban = ban.to_s
         @app_key = app_key.to_s
-        @base_url = Redaction.base_url!(base_url, provider: PROVIDER)
+        @mode = mode
+        check_mode!(mode, custom_host: !base_url.nil?)
+        @base_url = Redaction.base_url!(base_url || BASE_URL, provider: PROVIDER)
         @timeout = timeout
         @clock = clock
       end
 
       def inspect
-        "#<#{self.class.name} ban=#{@ban.inspect} base_url=#{@base_url.inspect} app_key=#{Redaction::FILTERED}>"
+        "#<#{self.class.name} ban=#{@ban.inspect} mode=#{@mode.inspect} " \
+          "base_url=#{@base_url.inspect} app_key=#{Redaction::FILTERED}>"
       end
       alias to_s inspect
-
-      def sandbox?
-        Amego.sandbox?(ban: @ban, app_key: @app_key)
-      end
 
       # Fetch Amego's server clock via +GET /json/time+ (unsigned, no +code+
       # envelope) and return it as a {Time} in Taipei (+08:00).
@@ -82,6 +81,23 @@ module Einvoice
       end
 
       private
+
+      def check_mode!(mode, custom_host:)
+        test_account = Amego.sandbox?(ban: @ban, app_key: @app_key)
+        case mode
+        when ProviderMode::TEST
+          return if test_account || custom_host
+
+          raise ValidationError.new("Amego TEST mode takes only the shared test account. " \
+                                    "Pass mode: :production for real keys.", provider: PROVIDER)
+        when ProviderMode::PRODUCTION
+          return unless test_account
+
+          raise ValidationError.new("Amego PRODUCTION mode refuses the shared test account.", provider: PROVIDER)
+        else
+          raise ValidationError.new("Unknown Amego mode: #{mode.inspect}", provider: PROVIDER)
+        end
+      end
 
       def send_request(path, form)
         build_post = lambda do |uri|

@@ -6,8 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- **`Amego::Provider` and `Amego::Client` take `mode:` (`:test` or `:production`, default `:test`).** `:test` accepts only the shared test account (`12345678`, unless `base_url:` is set), and `:production` refuses it. Pass `mode: :production` when initializing Amego with real credentials.
+
 ### Added
-- **Amego operational helpers.** Added `Einvoice::Amego.sandbox?(ban:, app_key: nil)` / `#sandbox?` to guard production configurations against the shared test credentials, `#server_time` for the unsigned `GET /json/time` endpoint, and `Amego::Provider#remaining_tracks` to sum active auto-assigned (`自動配號`) invoice track balances from `/json/track_all`.
+- **Amego operational helpers.** Added `Einvoice::Amego.sandbox?(ban:, app_key: nil)` for settings forms, `#server_time` for the unsigned `GET /json/time` endpoint, and `Amego::Provider#remaining_numbers` to sum active auto-assigned (`自動配號`) invoice numbers from `/json/track_all`.
 
 ### Fixed
 - **`Amego::Client#request` and `Amego::Provider#raw` support no-data endpoints.** Omitting `payload` or passing `nil` now sends an empty `data` string (`""`) and signs over it, allowing calls to endpoints such as `/json/lottery_type`.
