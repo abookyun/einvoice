@@ -266,6 +266,7 @@ module Einvoice
         total_amount: h[:total_amount] && Number.integer!(h[:total_amount], field: "invoice.total_amount",
                                                                              provider: provider),
         buyer_ubn: ubn,
+        buyer_name: presence(length!(h[:buyer_name], :buyer_name, provider)),
         tax_type: h[:tax_type] && enum!(h[:tax_type], REFERENCE_TAX_TYPES, :"invoice.tax_type", provider),
         tax_rate: h[:tax_rate].nil? ? nil : mig_rate!(h[:tax_rate], "invoice.tax_rate", provider)
       )

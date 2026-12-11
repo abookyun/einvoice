@@ -52,7 +52,7 @@
 
 | Reference | 欄位 |
 | --- | --- |
-| `InvoiceReference` | `number`、`invoice_datetime`、`random_code`、`order_id`、`total_amount`、`buyer_ubn`（消費者為 `nil`）、`tax_type`（品項稅別不同時為 `:mixed`）、`tax_rate` |
+| `InvoiceReference` | `number`、`invoice_datetime`、`random_code`、`order_id`、`total_amount`、`buyer_ubn`（消費者為 `nil`）、`buyer_name`（開立時送出的買方名稱）、`tax_type`（品項稅別不同時為 `:mixed`）、`tax_rate` |
 | `AllowanceReference` | `allowance_number`、`allowance_date`、`invoice_number` |
 
 加值中心需要某個欄位、呼叫端卻沒有給時，adapter 可以向加值中心查詢補上。補不到就丟出 `ValidationError`，並說明缺少哪個欄位。adapter 絕不用猜的值補上。查詢本身失敗時，見下方的錯誤。

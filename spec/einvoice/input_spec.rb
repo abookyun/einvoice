@@ -540,6 +540,8 @@ RSpec.describe Einvoice::Input do
     it "checks the fields of a hash" do
       expect { described_class.void({ invoice: { number: "JU1", buyer_ubn: "1" }, reason: "x" }) }
         .to raise_error(Einvoice::ValidationError, /invoice.buyer_ubn must be 8 digits/)
+      expect { described_class.void({ invoice: { number: "JU1", buyer_name: "x" * 61 }, reason: "x" }) }
+        .to raise_error(Einvoice::ValidationError, /buyer_name must be 60/)
       expect { described_class.void({ invoice: { number: "JU1", total_amount: "12.5" }, reason: "x" }) }
         .to raise_error(Einvoice::ValidationError, /invoice.total_amount must be a whole number/)
       expect { described_class.void({ invoice: { number: "JU1", invoice_datetime: 20_260_801 }, reason: "x" }) }
@@ -553,7 +555,8 @@ RSpec.describe Einvoice::Input do
     it "reads a stored reference back unchanged" do
       invoice = Einvoice::InvoiceReference.new(
         number: "JU1", invoice_datetime: Time.utc(2026, 7, 31, 16, 30, Rational(1, 4)), random_code: "0123",
-        order_id: "O1", total_amount: 100, buyer_ubn: "53538851", tax_type: :mixed, tax_rate: Rational(5, 100)
+        order_id: "O1", total_amount: 100, buyer_ubn: "53538851", buyer_name: "王小明",
+        tax_type: :mixed, tax_rate: Rational(5, 100)
       )
       allowance = Einvoice::AllowanceReference.new(allowance_number: "A1", allowance_date: Date.new(2026, 8, 1),
                                                    invoice_number: "JU1")

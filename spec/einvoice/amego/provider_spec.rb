@@ -5,8 +5,8 @@ RSpec.describe Einvoice::Amego::Provider do
 
   let!(:amego) { FakeAmego.new.install! }
 
-  # The contract runs without provider_options: an allowance queries the
-  # invoice for its buyer and date.
+  # The contract calls allowance with issued.reference (which now carries
+  # buyer_name), so the allowance skips invoice_query.
   # An order id of 41 characters: Amego's limit, not the MIG's.
   it_behaves_like "an invoice provider", unknown_reference: { number: "ZZ00000000" },
                                          unsupported_issue: { order_id: "O" * 41 }
@@ -55,8 +55,18 @@ RSpec.describe Einvoice::Amego::Provider, "adapter details" do
       expect(result.invoice_datetime.utc_offset).to eq(8 * 3600)
       expect(result.raw["code"]).to eq(0)
       expect(result.reference).to have_attributes(number: result.invoice_number, order_id: "ORDER_1",
-                                                  buyer_ubn: nil, tax_type: Einvoice::TaxType::TAXABLE,
+                                                  buyer_ubn: nil, buyer_name: "王小明",
+                                                  tax_type: Einvoice::TaxType::TAXABLE,
                                                   tax_rate: Rational(5, 100))
+    end
+
+    it "records the fallback BuyerName in IssueInvoiceResult#reference when buyer name is omitted" do
+      b2c = provider.issue(issue_input.merge(order_id: "ORDER_B2C", buyer: { email: "b@x.com" }))
+      expect(b2c.reference.buyer_name).to eq("消費者")
+
+      b2b = provider.issue(issue_input.merge(order_id: "ORDER_B2B", buyer: { ubn: "53538851" },
+                                             amount: { sales_amount: 95, tax_amount: 5, total_amount: 100 }))
+      expect(b2b.reference).to have_attributes(buyer_ubn: "53538851", buyer_name: "53538851")
     end
 
     it "maps a duplicate order id to a ConflictError" do
@@ -171,12 +181,11 @@ RSpec.describe Einvoice::Amego::Provider, "adapter details" do
   end
 
   describe "#allowance" do
-    it "takes the date from the reference, and queries the invoice for the buyer's name" do
+    it "takes buyer_name and date from the reference without calling invoice_query" do
       issued = provider.issue(issue_input)
       result = credit(issued)
 
-      expect(amego.path(-2)).to eq("/json/invoice_query")
-      expect(amego.path).to eq("/json/g0401")
+      expect(amego.requests.map { |r| r[:path] }).to eq(%w[/json/f0401 /json/g0401])
       expect(amego.data.first).to include("BuyerIdentifier" => "0000000000", "BuyerName" => "王小明",
                                           "TaxAmount" => 5, "TotalAmount" => 95)
       expect(amego.data.first["ProductItem"].first["OriginalInvoiceDate"])
@@ -185,11 +194,24 @@ RSpec.describe Einvoice::Amego::Provider, "adapter details" do
                                         total_amount: 100, allowance_date: Einvoice::Taipei.today)
     end
 
-    it "skips the query when provider_options gives the buyer's name" do
+    it "queries the invoice for buyer_name when the reference has none" do
       issued = provider.issue(issue_input)
-      credit(issued, provider_options: { buyer_name: "王小明" })
+      credit(issued, invoice: issued.reference.with(buyer_name: nil))
 
+      expect(amego.path(-2)).to eq("/json/invoice_query")
+      expect(amego.path).to eq("/json/g0401")
+      expect(amego.data.first).to include("BuyerIdentifier" => "0000000000", "BuyerName" => "王小明")
+    end
+
+    it "skips the query when provider_options gives the buyer's name, overriding reference.buyer_name" do
+      issued = provider.issue(issue_input)
+      credit(issued, invoice: issued.reference.with(buyer_name: nil), provider_options: { buyer_name: "王小明" })
       expect(amego.requests.map { |r| r[:path] }).to eq(%w[/json/f0401 /json/g0401])
+
+      issued2 = provider.issue(issue_input.merge(order_id: "ORDER_2"))
+      credit(issued2, allowance_id: "AL_Y", provider_options: { buyer_name: "李四" })
+      expect(amego.path).to eq("/json/g0401")
+      expect(amego.data.first["BuyerName"]).to eq("李四")
     end
 
     it "takes the date from the query when the reference has none" do
@@ -200,6 +222,68 @@ RSpec.describe Einvoice::Amego::Provider, "adapter details" do
       expect(amego.path(-2)).to eq("/json/invoice_query")
       expect(amego.data.first["ProductItem"].first["OriginalInvoiceDate"])
         .to eq(issued.invoice_datetime.strftime("%Y%m%d"))
+    end
+
+    it "falls back to invoice_list (walking pages) when invoice_query fails with code 51 past 180 days" do
+      old_time = Time.new(2025, 1, 1, 10, 46, 14, "+08:00")
+      allow(Time).to receive(:now).and_return(old_time)
+      issued = provider.issue(issue_input.merge(buyer: { name: "客人", ubn: "53538851" },
+                                                amount: { sales_amount: 95, tax_amount: 5, total_amount: 100 }))
+      allow(Time).to receive(:now).and_call_original
+
+      stub_request(:post, "#{FakeAmego::BASE_URL}/json/invoice_query")
+        .to_return(body: JSON.generate("code" => 51, "msg" => "該發票超過查詢期限"))
+
+      page_calls = 0
+      stub_request(:post, "#{FakeAmego::BASE_URL}/json/invoice_list").to_return do |request|
+        form = URI.decode_www_form(request.body).to_h
+        data = JSON.parse(form["data"])
+        expect(data).to include("date_select" => 1, "date_start" => "20250101", "date_end" => "20250101",
+                                "limit" => 500)
+        page_calls += 1
+        row = if data["page"] == 1
+                { "invoice_number" => "AA00000001", "buyer_identifier" => "0000000000", "buyer_name" => "別人" }
+              else
+                { "invoice_number" => issued.invoice_number, "invoice_date" => 20_250_101,
+                  "invoice_time" => "10:46:14", "buyer_identifier" => "53538851", "buyer_name" => "客人" }
+              end
+        { status: 200, headers: { "Content-Type" => "application/json" },
+          body: JSON.generate("code" => 0, "msg" => "", "page_total" => 2, "page_now" => data["page"],
+                              "data_total" => 2, "data" => [row]) }
+      end
+
+      ref = Einvoice::InvoiceReference.new(number: issued.invoice_number, invoice_datetime: old_time,
+                                           tax_type: Einvoice::TaxType::TAXABLE, tax_rate: Rational(5, 100))
+      credit(nil, invoice: ref)
+
+      expect(page_calls).to eq(2)
+      expect(amego.path).to eq("/json/g0401")
+      expect(amego.data.first).to include("BuyerIdentifier" => "53538851", "BuyerName" => "客人")
+      expect(amego.data.first["ProductItem"].first["OriginalInvoiceDate"]).to eq("20250101")
+    end
+
+    it "raises ProviderError LOOKUP_FAILED when code 51 has no date, invoice is absent, or invoice_list errors" do
+      stub_request(:post, "#{FakeAmego::BASE_URL}/json/invoice_query")
+        .to_return(body: JSON.generate("code" => 51, "msg" => "該發票超過查詢期限"))
+
+      no_date = { number: "QK12345600", tax_type: "TAXABLE", tax_rate: "0.05" }
+      expect { credit(nil, invoice: no_date) }.to raise_error(Einvoice::ProviderError) { |error|
+        expect(error.reason).to eq(Einvoice::Reason::LOOKUP_FAILED)
+      }
+
+      with_date = { number: "QK12345600", invoice_datetime: "2025-01-01", tax_type: "TAXABLE", tax_rate: "0.05" }
+      stub_request(:post, "#{FakeAmego::BASE_URL}/json/invoice_list")
+        .to_return(body: JSON.generate("code" => 0, "msg" => "", "page_total" => 0, "page_now" => 1,
+                                        "data_total" => 0, "data" => []))
+      expect { credit(nil, invoice: with_date) }.to raise_error(Einvoice::ProviderError, /was not found on 20250101/) { |e|
+        expect(e.reason).to eq(Einvoice::Reason::LOOKUP_FAILED)
+      }
+
+      stub_request(:post, "#{FakeAmego::BASE_URL}/json/invoice_list")
+        .to_return(body: JSON.generate("code" => 34, "msg" => "日期格式錯誤"))
+      expect { credit(nil, invoice: with_date) }.to raise_error(Einvoice::ProviderError, /looking them up failed/) { |e|
+        expect(e.reason).to eq(Einvoice::Reason::LOOKUP_FAILED)
+      }
     end
 
     it "blames Amego when the invoice it finds has no date" do

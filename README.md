@@ -91,7 +91,7 @@ Inputs take plain hashes, with string or symbol keys. An enum field takes the sy
 
 `issued.reference` is an `InvoiceReference`. It holds what a provider asks for when you later void the invoice, make an allowance on it, or query it:
 
-- the number, `invoice_datetime`, `random_code`, `order_id`, `total_amount` and `buyer_ubn`
+- the number, `invoice_datetime`, `random_code`, `order_id`, `total_amount`, `buyer_ubn` and `buyer_name`
 - `tax_type` and `tax_rate`, which an allowance takes
 
 Store it with your order, and pass it back later:
@@ -182,7 +182,8 @@ After a timeout, the first request may have gone through:
 ### Credentials and buyer data
 
 - `inspect`, `to_s` and `pp` show a result's `raw` as `[FILTERED]`, because `raw` is the provider's response and holds the buyer's data. Read `#raw` directly when you need it.
-- A `Buyer` shows its name, email, address and phone as `[FILTERED]` too, in every input and result. Its `ubn` stays.
+- A `Buyer` shows its name, email, address and phone as `[FILTERED]` too, in every input and result. Its `ubn` stays. `InvoiceReference` and `IssueInvoiceResult` filter `buyer_name` in `inspect`, `to_s` and `pp` as well.
+- `to_h` and the field values hold the invoice data, including personal data, for every input, result and reference. How a caller stores or passes them is up to the caller.
 - An adapter's client shows its keys as `[FILTERED]`.
 - `base_url` has to use https. Only localhost may use http, for tests. It must not carry a user, a password, a query or a fragment.
 
@@ -251,7 +252,7 @@ Amego has one host for test and production. The account decides which one you us
 - **Amego picks the invoice number** (自動配號). Check remaining numbers for the current period with `provider.remaining_numbers`.
 - **Clock skew.** Amego rejects timestamps more than 60 seconds from its clock. Fetch it with `provider.server_time`.
 - **A void is queued.** Amego accepts it at once, but a query right after it can still report the invoice as issued.
-- **An allowance needs the original invoice's buyer and date.** The reference has the date and the 統一編號, but not the buyer's name, so the adapter queries the invoice for it. To skip the query, pass `provider_options: { buyer_name: }`, for example for an invoice older than 180 days. The allowance date is today (Asia/Taipei).
+- **An allowance needs the original invoice's buyer and date.** The reference from `issue` or `query` carries `invoice_datetime`, `buyer_ubn` and `buyer_name`, so no extra query is needed. When `buyer_name` or the date is missing, the adapter queries the invoice (falling back to `invoice_list` for the invoice date past 180 days), or you can pass `provider_options: { buyer_name: }` with `invoice_datetime`. The allowance date is today (Asia/Taipei).
 - **The allowance number is yours.** The adapter sends `allowance_id` as Amego's `AllowanceNumber`: at most 16 characters, and unique in the account.
 - **Carrier validation**: `validate_carrier({ type: "MOBILE_BARCODE", code: "/ABC1234" })` asks Amego whether a mobile barcode is registered. For a 愛心碼, use `Einvoice::MOF::DonationCodes` ([below](#財政部-lookups)).
 - **Anything else**: reach the other endpoints through `provider.raw(path, payload)`. Section 3 of the note lists them.

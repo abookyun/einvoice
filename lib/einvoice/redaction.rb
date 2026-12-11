@@ -13,7 +13,10 @@ module Einvoice
     # show it as [FILTERED]. Read +#raw+ directly when you need it.
     module Raw
       def inspect
-        fields = to_h.map { |key, value| "#{key}=#{key == :raw ? FILTERED : value.inspect}" }
+        fields = to_h.map do |key, value|
+          shown = key == :raw || (key == :buyer_name && !value.nil?) ? FILTERED : value.inspect
+          "#{key}=#{shown}"
+        end
         "#<data #{self.class.name} #{fields.join(', ')}>"
       end
       alias to_s inspect

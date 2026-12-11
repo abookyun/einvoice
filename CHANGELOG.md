@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - **Amego operational helpers.** Added `Einvoice::Amego.sandbox?(ban:)` for settings forms, `#server_time` for the unsigned `GET /json/time` endpoint, and `Amego::Provider#remaining_numbers` to sum active auto-assigned (`自動配號`) invoice numbers from `/json/track_all`.
+- **`buyer_name` on `InvoiceReference` and `IssueInvoiceResult`.** Both now carry the buyer name sent on the invoice (filtered as `[FILTERED]` in `inspect`, `to_s`, and `pp`) and preserve it from `issue` and `query` results. `Amego::Provider#allowance` reads `invoice.buyer_name` directly to skip the `/json/invoice_query` round-trip, and when looking up a reference without `buyer_name`, falls back to paged `/json/invoice_list` for the invoice date on code `51` (past 180 days).
 
 ### Fixed
 - **`Amego::Client#request` and `Amego::Provider#raw` support no-data endpoints.** Omitting `payload` or passing `nil` now sends an empty `data` string (`""`) and signs over it, allowing calls to endpoints such as `/json/lottery_type`.

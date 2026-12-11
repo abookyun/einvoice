@@ -50,7 +50,7 @@ Section 4 of every note maps the provider onto these rules. The core types follo
 
 | Reference | Fields |
 | --- | --- |
-| `InvoiceReference` | `number`, `invoice_datetime`, `random_code`, `order_id`, `total_amount`, `buyer_ubn` (`nil` for a consumer), `tax_type` (`:mixed` when the items differ), `tax_rate` |
+| `InvoiceReference` | `number`, `invoice_datetime`, `random_code`, `order_id`, `total_amount`, `buyer_ubn` (`nil` for a consumer), `buyer_name` (the name sent on the invoice), `tax_type` (`:mixed` when the items differ), `tax_rate` |
 | `AllowanceReference` | `allowance_number`, `allowance_date`, `invoice_number` |
 
 When a provider needs a field that the caller did not give, the adapter may query the provider for it. If it cannot, it raises `ValidationError` and names the field. It never fills in a guess. If the query itself fails, see the errors below.

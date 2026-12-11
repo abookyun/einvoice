@@ -62,7 +62,8 @@ RSpec.describe Einvoice::EzPay::Provider, "adapter details" do
       expect(result.invoice_datetime.utc_offset).to eq(8 * 3600)
       expect(result).to have_attributes(order_id: "ORDER_1", total_amount: 100,
                                         status: Einvoice::InvoiceStatus::ISSUED)
-      expect(result.reference).to have_attributes(buyer_ubn: nil, tax_type: Einvoice::TaxType::TAXABLE,
+      expect(result.reference).to have_attributes(buyer_ubn: nil, buyer_name: "王小明",
+                                                  tax_type: Einvoice::TaxType::TAXABLE,
                                                   tax_rate: Rational(5, 100))
     end
 

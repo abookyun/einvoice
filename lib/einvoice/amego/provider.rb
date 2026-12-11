@@ -14,10 +14,11 @@ module Einvoice
     # - A void is queued. Amego accepts it at once, but a query right after it
     #   can still report the invoice as issued.
     # - An allowance needs the original invoice's buyer and date. The reference
-    #   has the date and the 統一編號, but not the buyer's name, so the adapter
-    #   queries the invoice for it, unless +provider_options+ gives +buyer_name+
-    #   and the reference has +invoice_datetime+. The query only works within
-    #   180 days.
+    #   from {#issue} or {#query} carries +invoice_datetime+, +buyer_ubn+ and
+    #   +buyer_name+, so the adapter skips +invoice_query+. When +buyer_name+ or
+    #   +invoice_datetime+ is missing, it queries the invoice (falling back to
+    #   +invoice_list+ for the invoice date on code 51 past 180 days), unless
+    #   +provider_options+ gives +buyer_name+ and the reference has the date.
     class Provider < ::Einvoice::Provider
       CAPABILITIES = Set[
         Capability::ISSUE,
@@ -33,6 +34,8 @@ module Einvoice
 
       # The barcode code for a mobile barcode that is not registered.
       UNREGISTERED_BARCODE = "9000113"
+      PAST_DEADLINE_CODE = "51"
+      INVOICE_LIST_LIMIT = 500
 
       VOID_TYPES = %w[C0501 A0501 A0201 A0202].freeze
       ISSUE_TYPES = %w[C0401 A0401 A0101 A0102].freeze
@@ -88,7 +91,8 @@ module Einvoice
       def issue(input)
         parsed = Input.issue(input, provider: name)
         assert_currency_supported!(parsed.currency)
-        result = @client.request("/json/f0401", Payload.issue(parsed))
+        data = Payload.issue(parsed)
+        result = @client.request("/json/f0401", data)
 
         IssueInvoiceResult.new(
           invoice_number: result["invoice_number"].to_s,
@@ -97,6 +101,7 @@ module Einvoice
           order_id: parsed.order_id,
           total_amount: parsed.amount.total_amount,
           buyer_ubn: parsed.buyer&.ubn,
+          buyer_name: data["BuyerName"],
           tax_type: parsed.resolved_tax_type,
           tax_rate: parsed.tax_rate,
           status: InvoiceStatus::ISSUED,
@@ -172,33 +177,74 @@ module Einvoice
       end
 
       # The original invoice's buyer and date (docs, section 4.1). The reference
-      # has the date and the 統一編號. The buyer's name comes from
-      # +provider_options+, else from a query. A failed query is the provider's
-      # error, not the invoice's: a NotFoundError would read as "the invoice of
-      # this call does not exist".
+      # from {#issue} or {#query} carries the date, 統一編號 and buyer name. When
+      # +buyer_name+ (or +invoice_datetime+) is missing and +provider_options+
+      # does not supply +buyer_name+, the adapter queries +invoice_query+ (falling
+      # back to +invoice_list+ on code 51 past 180 days). A failed lookup is the
+      # provider's error, not the invoice's: a NotFoundError would read as "the
+      # invoice of this call does not exist".
       def original_invoice(parsed)
         reference = parsed.invoice
-        buyer_name = Payload.string_keys(parsed.provider_options)["buyer_name"]
+        buyer_name = presence(Payload.string_keys(parsed.provider_options)["buyer_name"]) || reference.buyer_name
         if buyer_name && reference.invoice_datetime
           return { buyer_identifier: reference.buyer_ubn || Payload::CONSUMER_ID, buyer_name: buyer_name,
                    invoice_datetime: reference.invoice_datetime }
         end
 
-        found = lookup(reference.number)
-        if found.invoice_datetime.nil?
+        found = lookup(reference)
+        invoice_datetime = reference.invoice_datetime || found[:invoice_datetime]
+        if invoice_datetime.nil?
           raise ProviderError.new("allowance needs the invoice date; the invoice found by number has none",
                                   provider: name, reason: Reason::LOOKUP_FAILED)
         end
-        { buyer_identifier: reference.buyer_ubn || found.buyer.ubn || Payload::CONSUMER_ID,
-          buyer_name: buyer_name || found.buyer.name.to_s,
-          invoice_datetime: reference.invoice_datetime || found.invoice_datetime }
+        { buyer_identifier: reference.buyer_ubn || found[:buyer_ubn] || Payload::CONSUMER_ID,
+          buyer_name: buyer_name || found[:buyer_name].to_s,
+          invoice_datetime: invoice_datetime }
       end
 
-      def lookup(number)
-        build_query_result(fetch_invoice(Payload.query(InvoiceReference.new(number: number))))
+      def lookup(reference)
+        found = build_query_result(fetch_invoice(Payload.query(InvoiceReference.new(number: reference.number))))
+        { buyer_ubn: found.buyer.ubn, buyer_name: found.buyer.name, invoice_datetime: found.invoice_datetime }
       rescue Error => e
-        raise ProviderError.new("allowance needs the invoice's buyer and date; looking them up failed: #{e.message}",
-                                provider: name, reason: Reason::LOOKUP_FAILED, cause: e)
+        return lookup_in_list(reference.number, reference.invoice_datetime) if
+          e.raw_code == PAST_DEADLINE_CODE && reference.invoice_datetime
+
+        raise lookup_error(e)
+      end
+
+      def lookup_in_list(number, invoice_datetime)
+        date = Payload.ymd(invoice_datetime)
+        page = 1
+        loop do
+          response = fetch_invoice_list(date, page)
+          entries = Array(response["data"])
+          match = entries.find { |row| row.is_a?(Hash) && row["invoice_number"].to_s == number }
+          if match
+            buyer = build_buyer(match)
+            return { buyer_ubn: buyer.ubn, buyer_name: buyer.name,
+                     invoice_datetime: taipei_time(match["invoice_date"], match["invoice_time"]) || invoice_datetime }
+          end
+          break if entries.empty? || page >= response["page_total"].to_i
+
+          page += 1
+        end
+
+        raise ProviderError.new("allowance needs the invoice's buyer and date; #{number} was not found on #{date}",
+                                provider: name, reason: Reason::LOOKUP_FAILED)
+      end
+
+      def fetch_invoice_list(date, page)
+        @client.request("/json/invoice_list", {
+                          "date_select" => 1, "date_start" => date, "date_end" => date,
+                          "limit" => INVOICE_LIST_LIMIT, "page" => page
+                        })
+      rescue Error => e
+        raise lookup_error(e)
+      end
+
+      def lookup_error(error)
+        ProviderError.new("allowance needs the invoice's buyer and date; looking them up failed: #{error.message}",
+                          provider: name, reason: Reason::LOOKUP_FAILED, cause: error)
       end
 
       # invoice_query sends both totals for B2C and B2B [live], so a missing one

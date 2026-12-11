@@ -39,6 +39,27 @@ RSpec.describe Einvoice::Redaction do
       end
       expect(buyer.name).to eq("王小明")
     end
+
+    it "hides buyer_name in InvoiceReference and IssueInvoiceResult inspect, to_s and pp" do
+      issue_result = Einvoice::IssueInvoiceResult.new(
+        invoice_number: "AB12345678", invoice_datetime: nil, random_code: "1234", order_id: "O1",
+        total_amount: 100, buyer_ubn: "53538851", buyer_name: "王小明",
+        tax_type: :taxable, tax_rate: Rational(5, 100), status: :issued, raw: { "secret" => "x" }
+      )
+      ref = issue_result.reference
+
+      [issue_result, ref].each do |value|
+        [value.inspect, value.to_s, PP.pp(value, +"")].each do |text|
+          expect(text).to include('buyer_ubn="53538851"', "buyer_name=[FILTERED]")
+          expect(text).not_to include("王小明")
+        end
+      end
+      expect(ref.buyer_name).to eq("王小明")
+      expect(ref.to_h[:buyer_name]).to eq("王小明")
+
+      expect(ref.with(buyer_name: nil).inspect).to include("buyer_name=nil")
+      expect(issue_result.with(buyer_name: nil).inspect).to include("buyer_name=nil")
+    end
   end
 
   describe "an ECPay client" do

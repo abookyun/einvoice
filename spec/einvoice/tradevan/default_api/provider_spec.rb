@@ -71,6 +71,7 @@ RSpec.describe Einvoice::Tradevan::DefaultAPI::Provider do
       expect(result.status).to eq(Einvoice::InvoiceStatus::ISSUED)
       expect(result.raw["issueStatus"]).to eq("Y")
       expect(result.reference).to have_attributes(order_id: "53b2a44e4b3c", buyer_ubn: nil,
+                                                  buyer_name: "John Appleseed",
                                                   tax_type: Einvoice::TaxType::TAXABLE, tax_rate: Rational(5, 100))
     end
 
@@ -140,7 +141,7 @@ RSpec.describe Einvoice::Tradevan::DefaultAPI::Provider do
                                                           total_amount: 20_000 }))
 
       expect(issue_data).to include("buyerUn" => "53538851", "buyerTitle" => "Acme")
-      expect(result.reference.buyer_ubn).to eq("53538851")
+      expect(result.reference).to have_attributes(buyer_ubn: "53538851", buyer_name: "Acme")
     end
   end
 

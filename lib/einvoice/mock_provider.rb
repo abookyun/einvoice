@@ -62,6 +62,7 @@ module Einvoice
         order_id: parsed.order_id,
         total_amount: parsed.amount.total_amount,
         buyer_ubn: parsed.buyer&.ubn,
+        buyer_name: parsed.buyer&.name,
         tax_type: tax_type,
         tax_rate: parsed.tax_rate,
         status: InvoiceStatus::ISSUED,

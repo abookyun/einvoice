@@ -80,13 +80,20 @@ RSpec.describe Einvoice::MockProvider do
     end
 
     it "returns references that carry the original document" do
-      expect(issued.reference).to eq(Einvoice::InvoiceReference.new(
-                                       number: issued.invoice_number, invoice_datetime: issued.invoice_datetime,
-                                       random_code: issued.random_code, order_id: "O1", total_amount: 100,
-                                       tax_type: Einvoice::TaxType::TAXABLE, tax_rate: Rational(5, 100)
-                                     ))
-      found = provider.query({ invoice: issued.invoice_number })
-      expect(found.reference).to eq(issued.reference)
+      named = provider.issue({
+        order_id: "O1", buyer: { name: "王小明", email: "b@x.com" },
+        items: [{ description: "x", quantity: 1, unit_price: 100, amount: 100 }],
+        amount: { sales_amount: 100, tax_amount: 0, total_amount: 100 },
+        tax_type: "TAXABLE", price_mode: "TAX_INCLUSIVE"
+      })
+      expect(named.reference).to eq(Einvoice::InvoiceReference.new(
+                                      number: named.invoice_number, invoice_datetime: named.invoice_datetime,
+                                      random_code: named.random_code, order_id: "O1", total_amount: 100,
+                                      buyer_name: "王小明",
+                                      tax_type: Einvoice::TaxType::TAXABLE, tax_rate: Rational(5, 100)
+                                    ))
+      found = provider.query({ invoice: named.invoice_number })
+      expect(found.reference).to eq(named.reference)
     end
 
     it "names and types its dates as the MIG does" do

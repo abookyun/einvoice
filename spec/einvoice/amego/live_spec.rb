@@ -64,6 +64,7 @@ RSpec.describe "Amego live API", :live do
     expect(issued.invoice_number).to match(/\A[A-Z]{2}\d{8}\z/)
     expect(issued.random_code).to match(/\A\d{4}\z/)
     expect(issued.invoice_datetime).to be_within(300).of(Time.now)
+    expect(issued.reference.buyer_name).to eq("消費者")
 
     found = provider.query({ invoice: { order_id: order } })
     expect(found.invoice_number).to eq(issued.invoice_number)
@@ -88,14 +89,16 @@ RSpec.describe "Amego live API", :live do
 
   it "issues a B2B invoice with the tax split out" do
     order = unique_id("RB")
-    provider.issue(issue_input(order, buyer: { ubn: "28080623", name: "光貿科技" },
-                                      items: [{ description: "整合測試商品", quantity: 1, unit_price: 1050,
-                                                amount: 1050 }],
-                                      amount: { sales_amount: 1000, tax_amount: 50, total_amount: 1050 }))
+    issued = provider.issue(issue_input(order, buyer: { ubn: "28080623", name: "光貿科技" },
+                                               items: [{ description: "整合測試商品", quantity: 1, unit_price: 1050,
+                                                         amount: 1050 }],
+                                               amount: { sales_amount: 1000, tax_amount: 50, total_amount: 1050 }))
+    expect(issued.reference).to have_attributes(buyer_ubn: "28080623", buyer_name: "光貿科技")
 
     found = provider.query({ invoice: { order_id: order } })
     expect(found.amount).to eq(Einvoice::AmountSummary.new(sales_amount: 1000, tax_amount: 50, total_amount: 1050))
     expect(found.buyer.ubn).to eq("28080623")
+    expect(found.reference.buyer_name).to eq("光貿科技")
   end
 
   it "credits a B2C invoice, splitting the tax, then cancels the allowance" do
