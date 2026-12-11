@@ -158,7 +158,7 @@ Other endpoints. An adapter can reach them through a `raw` method:
 
 - **Clock sync:** `provider.server_time` fetches `GET /json/time` as a Taipei `Time`. Pass `clock: -> { Time.now + offset }` when initializing `Provider` / `Client` if your host clock drifts past ±60 seconds (`code: 15`, `STALE_TIMESTAMP`).
 - **Read-only credential check:** call `provider.raw("/json/invoice_status", [{ "InvoiceNumber" => "AA00000000" }])` (returns `code: 0` with `type: "NOT_FOUND"` for valid credentials `[live]`, or raises `AuthError` for `11`/`12`/`13`/`14`/`16`/`19`/`22`), without consuming an invoice number.
-- **Auto-assigned track balance:** `/json/track_all` takes Gregorian `Year` and 0-indexed bimonthly `Period` (`0`..`5`), returning a 3-layer tree `[live]`. `provider.remaining_tracks(date:, track_api_code: "")` sums active (`status: 1`) `category: 1` (`自動配號`) leaves (`end - start + 1` when `now == ""`, else `end - now`). `/json/track_status` only returns `category: 2` (`API 配號`).
+- **Auto-assigned track balance:** `/json/track_all` takes Gregorian `Year` and 0-indexed bimonthly `Period` (`0`..`5`), returning a 3-layer tree `[live]`. `provider.remaining_tracks(date:, track_api_code: "")` sums active (`status: 1`) `category: 1` (`自動配號`) leaves whose `TrackApiCode` matches `track_api_code` (`end - start + 1` when `now == ""`, else `end - now`). By default `track_api_code: ""` counts only the default (empty-code) pool; if you issue with a `track_api_code` (via `provider_options`), pass the same `track_api_code:` here to check that pool's balance. `/json/track_status` only returns `category: 2` (`API 配號`).
 
 There are two ways to number invoices `[info 70]`:
 

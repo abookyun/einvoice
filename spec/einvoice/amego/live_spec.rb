@@ -164,8 +164,8 @@ RSpec.describe "Amego live API", :live do
     expect(result["data"].first).to include("type", "name")
   end
 
-  it "checks sandbox credentials, server_time, and remaining_tracks" do
-    expect(provider.sandbox?).to be(true)
+  it "checks sandbox credentials, server_time, remaining_tracks, and operational raw endpoints" do
+    expect(provider.sandbox?).to be(true) unless ENV["AMEGO_BAN"] || ENV["AMEGO_APP_KEY"]
 
     server_time = provider.server_time
     expect(server_time).to be_a(Time)
@@ -173,6 +173,21 @@ RSpec.describe "Amego live API", :live do
     expect(server_time).to be_within(300).of(Time.now)
 
     expect(provider.remaining_tracks).to be_an(Integer).and be >= 0
+
+    status = provider.raw("/json/invoice_status", [{ "InvoiceNumber" => "AA00000000" }])
+    expect(status["code"]).to eq(0)
+    expect(status["data"]).to be_an(Array)
+    expect(status["data"].first).to include("type" => "NOT_FOUND")
+
+    today = Einvoice::Taipei.date(Time.now)
+    tracks = provider.raw("/json/track_all", { "Year" => today.year, "Period" => (today.month - 1) / 2 })
+    expect(tracks["code"]).to eq(0)
+    expect(tracks["data"]).to be_an(Array).and be_any
+    layer1 = tracks["data"].first
+    expect(layer1["layer"]).to eq(1)
+    layer2 = layer1["data"].first
+    expect(layer2["layer"]).to eq(2)
+    expect(layer2["data"].first["layer"]).to eq(3)
   end
 
   it "maps unknown invoices and allowances to NotFoundError" do
