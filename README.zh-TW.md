@@ -236,7 +236,7 @@ provider = Einvoice::ECPay::Provider.new(**Einvoice::ECPay::SANDBOX)
 require "einvoice/amego"
 
 provider = Einvoice::Amego::Provider.new(
-  ban: "12345678",          # the seller's 統一編號
+  ban: "...",               # the seller's 統一編號
   app_key: "...",           # from Amego support, server-side only
   mode: :production         # :test (default) accepts only the shared test account
 )

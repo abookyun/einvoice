@@ -159,7 +159,7 @@ Amego 對實際送出的字串計算簽章。JSON 的排版也是輸入的一部
 **實務操作方式：**
 
 - **時鐘校正：** `provider.server_time` 會透過 `GET /json/time` 回傳台北時區的 `Time`。若主機時間偏移超過 ±60 秒（`code: 15`、`STALE_TIMESTAMP`），可在建立 `Provider` / `Client` 時傳入 `clock: -> { Time.now + offset }`。
-- **唯讀憑證驗證：** 呼叫 `provider.raw("/json/invoice_status", [{ "InvoiceNumber" => "AA00000000" }])`（憑證正確時會回傳 `code: 0` 與 `type: "NOT_FOUND"` `[live]`，憑證或權限錯誤則丟出 `AuthError`：`11`/`12`/`13`/`14`/`16`/`19`/`22` `[live: 16]`），不會消耗發票號碼。
+- **唯讀憑證驗證：** 呼叫 `provider.raw("/json/invoice_status", [{ "InvoiceNumber" => "AA00000000" }])`（憑證正確時會成功回傳 `code: 0`，例如查無發票時 `type` 為 `"NOT_FOUND"` `[live]`；憑證或權限錯誤則丟出 `AuthError`：`11`/`12`/`13`/`14`/`16`/`19`/`22` `[live: 16]`），不會消耗發票號碼。
 - **自動配號字軌餘額：** `/json/track_all` 需傳入西元年 `Year` 與 `0`..`5` 的期別 `Period`，回傳三層結構 `[live]`。`provider.remaining_numbers(date:, track_api_code: "")` 只會加總 `TrackApiCode` 符合 `track_api_code`、使用中（`status: 1`）且為 `category: 1`（自動配號）的葉節點（`now == ""` 為 `end - start + 1`，否則為 `end - now`）。預設 `track_api_code: ""` 只計算未指定字軌代碼的預設池；若開立時有透過 `provider_options` 指定 `track_api_code`，呼叫時也必須傳入相同的 `track_api_code:` 才能查到對應字軌池的餘額。`/json/track_status` 只會回傳 `category: 2`（API 配號）。
 
 發票號碼有兩種配號方式 `[info 70]`：

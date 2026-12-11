@@ -59,8 +59,8 @@ module Einvoice
 
       # Remaining auto-assigned (自動配號) invoice numbers for +date+'s
       # bimonthly period. Counts active (+status: 1+) +category: 1+ leaves in
-      # +/json/track_all+ matching +track_api_code+ (default +""+, the pool
-      # used by +/json/f0401+ when +TrackApiCode+ is omitted).
+      # +/json/track_all+ matching +track_api_code+ (default +""+, the empty-code
+      # pool; pass your issue +track_api_code+ when using coded tracks).
       def remaining_numbers(date: Taipei.date(@clock.call), track_api_code: "")
         target_date = Taipei.date(date, field: "date", provider: name)
         period = (target_date.month - 1) / 2
