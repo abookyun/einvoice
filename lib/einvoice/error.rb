@@ -29,6 +29,9 @@ module Einvoice
     # 作廢 of an invoice already 作廢 — the requested state, so safe to ignore.
     ALREADY_VOIDED            = :already_voided
     DUPLICATE_ALLOWANCE       = :duplicate_allowance
+    # Too late for this call. A ConflictError when the time to void an invoice
+    # or an allowance has passed. A ProviderError when the provider no longer
+    # answers a query about an invoice this old, as Amego's code 51.
     PAST_DEADLINE             = :past_deadline
     CARRIER_NOT_REGISTERED    = :carrier_not_registered
     RATE_LIMITED              = :rate_limited
@@ -143,7 +146,10 @@ module Einvoice
     GROUP = :invoice
   end
 
-  # Referenced invoice/allowance does not exist.
+  # The object of the call does not exist: the invoice or allowance it names,
+  # or what it looks up, such as a mobile barcode. When a query that the
+  # adapter makes on its own finds nothing, the error is a ProviderError with
+  # Reason::LOOKUP_FAILED instead.
   class NotFoundError < Error
     CODE = :not_found
     GROUP = :invoice
