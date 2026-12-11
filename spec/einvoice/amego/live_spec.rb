@@ -143,6 +143,18 @@ RSpec.describe "Amego live API", :live do
   # 9000113 means "not registered" (docs, section 6.4).
   it "checks a mobile barcode" do
     expect(provider.validate_carrier({ type: "MOBILE_BARCODE", code: "/ZZZZZZZ" })).to be(false)
+    expect { provider.raw("/json/barcode", { barCode: "/ZZZZZZZ" }) }
+      .to raise_error(Einvoice::NotFoundError) { |error|
+        expect(error.reason).to eq(Einvoice::Reason::CARRIER_NOT_REGISTERED)
+        expect(error.raw_code).to eq("9000113")
+      }
+  end
+
+  it "maps g0401 field errors to ValidationError" do
+    expect { provider.raw("/json/g0401", [{ "AllowanceNumber" => "" }]) }
+      .to raise_error(Einvoice::ValidationError) { |error|
+        expect(error.raw_code).to eq("4040121")
+      }
   end
 
   it "reaches no-data endpoints through #raw" do

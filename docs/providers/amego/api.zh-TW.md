@@ -6,7 +6,7 @@
 
 ## 1. 狀態與來源
 
-> **可信度：** adapter 已完成（`Einvoice::Amego::Provider`）。它的 live spec 在 2026-10-22 於公開的測試帳號上通過，看到的事實標為 `[live]`。adapter 改用 reference 和 core 稅額明細之後，live spec 在 2026-11-12 再次通過。第 4 節和 6.4 的錯誤類別欄描述 adapter 的行為。live spec 沒有檢查每一列。
+> **可信度：** adapter 已完成（`Einvoice::Amego::Provider`）。它的 live spec 在 2026-10-22 於公開的測試帳號上通過，它檢查的事實標為 `[live]`。adapter 改用 reference 和 core 稅額明細之後，live spec 在 2026-11-12 再次通過。2026-12-11 加入不帶資料的 endpoint 和錯誤代碼的檢查之後，又再次通過。第 4 節和 6.4 的錯誤類別欄描述 adapter 的行為。live spec 沒有檢查每一列。
 
 這是 Amego 在 `https://invoice-api.amego.tw` 的 JSON API。2.x 的 adapter 是 `Einvoice::Amego::Provider`。標 `[live]` 的事實是在公開測試帳號上實際看到的。
 
@@ -17,8 +17,8 @@
 | 標記 | 來源 | 日期 | 提供的內容 |
 | --- | --- | --- | --- |
 | `[doc]` | Amego API 文件，<https://invoice.amego.tw/api_doc/>。用 apiDoc 產生的網站。2026-10-14 讀取資料 bundle（`main.bundle.js?2026093003`）。 | 2026-09-30 產生，文件版本 1.0.0 | 所有 endpoint、欄位、範例和基本規則。 |
-| `[live]` | 我們的 live spec（`spec/einvoice/amego/live_spec.rb`），在公開的測試帳號上執行，2026-10-22。 | 2026-10-22 | Amego 實際接受的內容和回應。 |
-| `[info]` | Amego 線上說明頁。文件中有連結：<https://invoice.amego.tw/info_detail?mid=70>（開立方式）、`mid=71`（錯誤代碼）、`mid=73`（會員載具規則）、`mid=74`（檢查規則）。2026-10-14 讀取。 | | 錯誤代碼和格式規則。 |
+| `[live]` | 我們的 live spec（`spec/einvoice/amego/live_spec.rb`），在公開的測試帳號上執行。標 `[live]` 的事實，live spec 裡都有對應的檢查。只靠手動觀察的事實不標。 | 最近一次完整執行，見上方的可信度說明 | Amego 實際接受的內容和回應。 |
+| `[info]` | Amego 線上說明頁。文件中有連結：<https://invoice.amego.tw/info_detail?mid=70>（開立方式）、`mid=71`（錯誤代碼）、`mid=73`（會員載具規則）、`mid=74`（檢查規則）。2026-10-14 讀取。`mid=71` 在 2026-12-11 重新讀取。 | | 錯誤代碼和格式規則。 |
 
 **更新檢查。** 文件網站沒有更新記錄。bundle 的網址帶有建置編號（`main.bundle.js?2026093003`）。編號改變表示文件重新建置過。
 
@@ -534,9 +534,11 @@ MIG 的代碼：`1` 應稅、`2` 零稅率、`3` 免稅、`4` 特種稅率、`9`
 
 ### 6.4 錯誤代碼
 
-`[info 71]`。Unified 錯誤和 `Reason` 兩欄是對應方式。代碼 `15` 和 `71` 有 live 實測過。查詢或作廢不存在的發票、作廢不存在的折讓，都得到 `NotFoundError` `[live]`。
+`[info 71]`。Unified 錯誤和 `Reason` 兩欄是對應方式。代碼 `15`、`71`、`4040121` 和 `9000113` 有 live 實測過。查詢或作廢不存在的發票、作廢不存在的折讓，都得到 `NotFoundError` `[live]`。
 
-**預設類別。** 表外的代碼視為 `ProviderError`。Amego 的常見代碼列得很完整，欄位錯誤也有自己的代碼範圍，所以不認得的代碼比較可能是伺服器的問題，而不是欄位錯誤。
+**預設類別。** 不在表格、也不在代碼範圍內的代碼，視為 `ProviderError`。列在表格裡的代碼，即使落在某個範圍內，也照表格那一列的類別。
+
+**欄位或狀態。** 判斷標準是呼叫端有沒有欄位可以修正。訊息以「第n筆」開頭的，指的是請求裡的某個欄位，所以是 `ValidationError`。訊息以「指定發票號碼」或「指定折讓單號」開頭的，指的是請求指定的那張發票或折讓，所以是 `ConflictError` 或 `NotFoundError`。例外是請求裡的欄位和那張發票對不上，例如 `4040151` 的日期和 `4040157` 的買方。這兩個是 `ValidationError`。這類訊息裡的「類型錯誤」，例如 `3050124`、`4040155`、`4040163` 和 `4050133`，指的是那張發票或折讓的類型。沒有欄位可以改變它，所以是 `ConflictError`。
 
 共通代碼：
 
@@ -556,9 +558,18 @@ MIG 的代碼：`1` 應稅、`2` 零稅率、`3` 免稅、`4` 特種稅率、`9`
 | `21` | 使用人數過多，請稍後再試 | `ProviderError` | `RATE_LIMITED` |
 | `22` | 尚未申請 API | `AuthError` | `NOT_ENROLLED` |
 | `23` | 這個 API 需要陣列 | `ValidationError` | |
-| `51` | 超過 180 天查詢期限 | `ProviderError` | |
-| `71` | 查無資料 | `NotFoundError` | |
 | `99` | 其他錯誤，附訊息 | `ProviderError` | |
+
+查詢類代碼。Amego 把這些代碼列在 `invoice_query` 以及發票檔案、發票列印等 API 底下，不在它的共通代碼表裡。adapter 會呼叫 `invoice_query`。
+
+| 代碼 | 意思 | Unified 錯誤 | `Reason` |
+| --- | --- | --- | --- |
+| `31` | 查詢類型 `type` 不存在 | `ProviderError` | |
+| `32` | `order_id` 空白或過長 | `ProviderError` | |
+| `51` | 超過 180 天查詢期限 | `ProviderError` | `PAST_DEADLINE` |
+| `71` | 查無資料 | `NotFoundError` | |
+
+adapter 送出的 `type` 是固定的，也不會送出空白的 `order_id`。所以不會遇到 `31`，而 `32` 表示 `order_id` 超過 Amego 的長度限制。這兩個代碼都維持預設類別。
 
 `f0401` 的代碼是 `3040xxx`。其他 `30401xx` 代碼都是欄位格式錯誤：`ValidationError`。
 
@@ -570,55 +581,68 @@ MIG 的代碼：`1` 應稅、`2` 零稅率、`3` 免稅、`4` 特種稅率、`9`
 | `3040136`、`3040137` | 捐贈碼格式錯誤，或不存在 | `ValidationError` | |
 | `3040162` | 未稅價只限 B2B | `ValidationError` | |
 | `3040171` | `OrderId` 重複（註銷重開期間也是） | `ConflictError` | `DUPLICATE_ORDER` |
-| `3040172` 到 `3040178` | 金額或總計加總不符 | `ValidationError` | |
+| `3040172` 到 `3040178` | 金額、總計或課稅別錯誤 | `ValidationError` | |
 | `3040179` | 零稅率缺少通關方式 | `ValidationError` | |
 | `3040191` | 無法取得下一個號碼 | `NumberExhaustedError` | |
+| `3040192` | 取得發票列印格式錯誤 | `ProviderError` | |
 
-`f0501` 的代碼：
+`f0501` 的代碼。沒有欄位錯誤的代碼範圍，所以其他代碼都是 `ProviderError`：
 
 | 代碼 | 意思 | Unified 錯誤 | `Reason` |
 | --- | --- | --- | --- |
 | `3050111` | 發票號碼錯誤 | `ValidationError` | |
+| `3050112` | `data` 應為陣列 | `ValidationError` | |
 | `3050113` | 原因超過 20 字 | `ValidationError` | |
 | `3050121` | 發票還在開立中 | `ConflictError` | `RETRY_LATER` |
 | `3050122` | 已作廢 | `ConflictError` | `ALREADY_VOIDED` |
 | `3050123` | 已註銷 | `ConflictError` | |
+| `3050124` | 發票類型錯誤 | `ConflictError` | |
 | `3050125` | 發票不存在 | `NotFoundError` | |
 | `3050126` | 超過可變更的期限 | `ConflictError` | `PAST_DEADLINE` |
 | `3050131` | 等待佇列中的開立、作廢或註銷 | `ConflictError` | `RETRY_LATER` |
 | `3050141` | 發票已有折讓 | `ConflictError` | `VOID_BLOCKED_BY_ALLOWANCE` |
 
-`g0401` 的代碼是 `4040xxx`：
+`g0401` 的代碼是 `4040xxx`。`4040112` 到 `4040145` 為欄位與格式錯誤：`ValidationError`。其他代碼都是 `ProviderError`。
 
 | 代碼 | 意思 | Unified 錯誤 | `Reason` |
 | --- | --- | --- | --- |
 | `4040145` | 不允許 `AllowanceType` `1` | `ValidationError` | |
 | `4040151` | 原發票日期錯誤 | `ValidationError` | |
+| `4040152` | 原發票還在開立中 | `ConflictError` | `RETRY_LATER` |
 | `4040153` | 原發票已作廢 | `ConflictError` | `ALLOWANCE_BLOCKED_BY_VOID` |
 | `4040154` | 原發票已註銷 | `ConflictError` | |
+| `4040155` | 原發票類型錯誤 | `ConflictError` | |
 | `4040156` | 原發票不存在 | `NotFoundError` | |
 | `4040157` | 買方統一編號和發票不同 | `ValidationError` | |
+| `4040158` | 原發票有未處理的排程 | `ConflictError` | `RETRY_LATER` |
+| `4040159` | 原發票無權限折讓 | `ConflictError` | |
 | `4040161` | 折讓單號已使用 | `ConflictError` | `DUPLICATE_ALLOWANCE` |
+| `4040162` | 指定折讓單號已存在作廢折讓 | `ConflictError` | |
+| `4040163` | 折讓類型錯誤 | `ConflictError` | |
 | `4040171`、`4040173` | 折讓金額超過發票總額 | `ValidationError` | |
 
-`g0501` 的代碼：
+`g0501` 的代碼。沒有欄位錯誤的代碼範圍，所以其他代碼都是 `ProviderError`：
 
 | 代碼 | 意思 | Unified 錯誤 | `Reason` |
 | --- | --- | --- | --- |
+| `4050112` | `data` 應為陣列 | `ValidationError` | |
+| `4050121` | `CancelAllowanceNumber` 錯誤 | `ValidationError` | |
+| `4050131` | 折讓開立中 | `ConflictError` | `RETRY_LATER` |
 | `4050132` | 已作廢 | `ConflictError` | `ALREADY_VOIDED` |
+| `4050133` | 折讓類型錯誤 | `ConflictError` | |
 | `4050134` | 折讓不存在 | `NotFoundError` | |
 | `4050135` | 超過期限 | `ConflictError` | `PAST_DEADLINE` |
 | `4050141` | 等待佇列中的變更 | `ConflictError` | `RETRY_LATER` |
 
-`barcode` 的代碼：
+`barcode` 的代碼。其他代碼都是 `ProviderError`：
 
 | 代碼 | 意思 | Unified 錯誤 | `Reason` |
 | --- | --- | --- | --- |
 | `9000111` | 條碼空白 | `ValidationError` | |
 | `9000112` | 條碼格式錯誤 | `ValidationError` | |
-| `9000113` | 條碼不存在 | | |
+| `9000113` | 條碼不存在 | `NotFoundError` | `CARRIER_NOT_REGISTERED` |
 
-做載具檢查時，`9000113` 表示「未登記」，不是錯誤，所以沒有錯誤類別。未登記的手機條碼回傳了 `9000113` `[live]`。
+做載具檢查時，`validate_carrier` 會攔截 `9000113` 並回傳 `false`（「未登記」），而直接呼叫 `raw("/json/barcode", ...)` 則會丟出帶有 `CARRIER_NOT_REGISTERED` 的 `NotFoundError`。未登記的手機條碼回傳了 `9000113` `[live]`。
 
 ## 7. 待解問題
 
