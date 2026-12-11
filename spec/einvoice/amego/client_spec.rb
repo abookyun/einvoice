@@ -54,6 +54,19 @@ RSpec.describe Einvoice::Amego::Client do
         .with(headers: { "Content-Type" => "application/x-www-form-urlencoded" })).to have_been_made
     end
 
+    it "posts an empty data string and signs it when payload is omitted or nil" do
+      respond_with("code" => 0, "msg" => "", "data" => [{ "type" => 11, "name" => "特別獎" }])
+
+      expect(client.request("/json/lottery_type")["data"].first["type"]).to eq(11)
+      expect(sent_form).to eq("invoice" => "12345678", "data" => "", "time" => "1729000000",
+                              "sign" => Digest::MD5.hexdigest("1729000000key"))
+
+      WebMock.reset_executed_requests!
+      client.request("/json/lottery_type", nil)
+      expect(sent_form).to eq("invoice" => "12345678", "data" => "", "time" => "1729000000",
+                              "sign" => Digest::MD5.hexdigest("1729000000key"))
+    end
+
     it "returns the body on code 0" do
       respond_with("code" => 0, "msg" => "", "invoice_number" => "AB12345678")
       expect(client.request("/json/f0401", {})["invoice_number"]).to eq("AB12345678")

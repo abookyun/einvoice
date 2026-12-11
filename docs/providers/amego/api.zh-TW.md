@@ -51,7 +51,7 @@
 
 Amego 會在它那一端對 POST 資料做一次 URL decode。`/json/time` 回傳伺服器時間，可以用來修正時鐘誤差。
 
-有些 API 的 `data` 是陣列，例如 `f0501`、`g0401` 和 `g0501`。有些是單一物件，例如 `f0401` `[info 71: codes 23, 3040112]`。
+有些 API 的 `data` 是陣列，例如 `f0501`、`g0401` 和 `g0501`。有些是單一物件，例如 `f0401` `[info 71: codes 23, 3040112]`。不需要帶入資料的 endpoint（例如 `/json/lottery_type`），`data` 必須送出空字串 `""`，並以 `"" + time + AppKey` 計算 `sign` `[live]`。
 
 沒有加密。`sign` 只證明呼叫端知道 App Key。
 

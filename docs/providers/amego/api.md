@@ -49,7 +49,7 @@ Every API is `POST` with `Content-Type: application/x-www-form-urlencoded`. Do n
 
 Amego URL decodes the POST data once on its side. `/json/time` returns the server time, to fix clock drift.
 
-Some APIs take an array in `data`, for example `f0501`, `g0401` and `g0501`. Others take one object, for example `f0401` `[info 71: codes 23, 3040112]`.
+Some APIs take an array in `data`, for example `f0501`, `g0401` and `g0501`. Others take one object, for example `f0401` `[info 71: codes 23, 3040112]`. Endpoints that take no payload (such as `/json/lottery_type`) expect `data` to be an empty string `""` and compute `sign` over `"" + time + AppKey` `[live]`.
 
 There is no encryption. The `sign` only proves that the caller knows the App Key.
 
