@@ -4,7 +4,7 @@ English | [繁體中文](api.zh-TW.md)
 
 ## 1. Status and sources
 
-> **Trust:** adapter built (`Einvoice::Amego::Provider`). Its live spec passed on the public test account on 2026-10-22, and the facts it saw are marked `[live]`. It passed again on 2026-11-12, after the adapter moved to references and the core's tax breakdown. Section 4 and the class columns in 6.4 describe what the adapter does. The live spec did not check every row.
+> **Trust:** adapter built (`Einvoice::Amego::Provider`). Its live spec passed on the public test account on 2026-10-22, and a fact that it checks is marked `[live]`. It passed again on 2026-11-12, after the adapter moved to references and the core's tax breakdown. It passed again on 2026-12-11, with new checks for no-data endpoints and for error codes. Section 4 and the class columns in 6.4 describe what the adapter does. The live spec did not check every row.
 
 This is Amego's JSON API at `https://invoice-api.amego.tw`. The 2.x adapter is `Einvoice::Amego::Provider`. Facts marked `[live]` were seen on the public test account.
 
@@ -15,8 +15,8 @@ The API follows the MIG closely. Its endpoints are named after MIG messages (`f0
 | Tag | Source | Date | What it gives |
 | --- | --- | --- | --- |
 | `[doc]` | Amego API docs, <https://invoice.amego.tw/api_doc/>. An apiDoc site. We read the data bundle (`main.bundle.js?2026093003`) on 2026-10-14. | Generated 2026-09-30, doc version 1.0.0 | All endpoints, fields, examples, and the basic rules. |
-| `[live]` | Our live spec (`spec/einvoice/amego/live_spec.rb`) on the public test account, 2026-10-22. | 2026-10-22 | What Amego really accepted and answered. |
-| `[info]` | Amego help pages. The docs link to them: <https://invoice.amego.tw/info_detail?mid=70> (issue modes), `mid=71` (error codes), `mid=73` (member carrier rules), `mid=74` (checks). Read on 2026-10-14. | | Error codes and format rules. |
+| `[live]` | Our live spec (`spec/einvoice/amego/live_spec.rb`) on the public test account. A fact marked `[live]` has a check in it. A fact seen only by hand is not marked. | The last full run, in the trust note above | What Amego really accepted and answered. |
+| `[info]` | Amego help pages. The docs link to them: <https://invoice.amego.tw/info_detail?mid=70> (issue modes), `mid=71` (error codes), `mid=73` (member carrier rules), `mid=74` (checks). Read on 2026-10-14. `mid=71` read again on 2026-12-11. | | Error codes and format rules. |
 
 **Updates.** The docs site has no change log. The bundle URL carries a build number (`main.bundle.js?2026093003`). A new number means the docs were rebuilt.
 
@@ -532,9 +532,11 @@ The visible and hidden codes must match `[info 71: codes 3040131, 3040133]`. An 
 
 ### 6.4 Error codes
 
-`[info 71]`. The unified error and `Reason` columns are the mapping. Code `15` and `71` were seen live. An unknown invoice in a query or a void, and an unknown allowance in a void, all gave `NotFoundError` `[live]`.
+`[info 71]`. The unified error and `Reason` columns are the mapping. Codes `15`, `71`, `4040121` and `9000113` were seen live. An unknown invoice in a query or a void, and an unknown allowance in a void, all gave `NotFoundError` `[live]`.
 
-**Default class.** A code outside the tables is a `ProviderError`. Amego's code list is complete for the common codes, and its field errors have their own ranges, so an unknown code is more likely a server problem than a bad field.
+**Default class.** A code outside the tables and the ranges is a `ProviderError`. A code in a table keeps the class of its row, even when a range covers it.
+
+**Field or state.** The test is whether the caller has a field to fix. A message that starts with 「第n筆」 names a field of the request, so the code is a `ValidationError`. A message that starts with 「指定發票號碼」 or 「指定折讓單號」 is about the invoice or allowance that the request names, so the code is a `ConflictError` or a `NotFoundError`. The exception is a field of the request that does not match that invoice, as the date in `4040151` and the buyer in `4040157`. Those are `ValidationError`. A wrong type in such a message, as in `3050124`, `4040155`, `4040163` and `4050133`, is the type of that invoice or allowance. No field changes it, so it is a `ConflictError`.
 
 Common codes:
 
@@ -554,9 +556,18 @@ Common codes:
 | `21` | Too many users, try later | `ProviderError` | `RATE_LIMITED` |
 | `22` | API access not applied for | `AuthError` | `NOT_ENROLLED` |
 | `23` | This API takes an array | `ValidationError` | |
+| `99` | Other error, with a message | `ProviderError` | |
+
+Query codes. Amego lists these for `invoice_query` and for its file and print APIs, not in its common table. The adapter calls `invoice_query`.
+
+| Code | Meaning | Unified error | `Reason` |
+| --- | --- | --- | --- |
+| `31` | Query `type` not known | `ProviderError` | |
+| `32` | `order_id` empty or too long | `ProviderError` | |
 | `51` | Past the 180-day query limit | `ProviderError` | `PAST_DEADLINE` |
 | `71` | Not found | `NotFoundError` | |
-| `99` | Other error, with a message | `ProviderError` | |
+
+The adapter sends a fixed `type`, and it never sends an empty `order_id`. So `31` does not happen, and `32` means an `order_id` longer than Amego takes. Both keep the default class.
 
 `f0401` codes are `3040xxx`. The other `30401xx` codes are field format errors: `ValidationError`.
 
@@ -568,12 +579,12 @@ Common codes:
 | `3040136`, `3040137` | Donation code wrong format, or does not exist | `ValidationError` | |
 | `3040162` | Tax excluded prices are only for B2B | `ValidationError` | |
 | `3040171` | Duplicate `OrderId` (also during a cancel and reissue) | `ConflictError` | `DUPLICATE_ORDER` |
-| `3040172` to `3040178` | An amount or total does not add up | `ValidationError` | |
+| `3040172` to `3040178` | An amount, a total or the tax type is wrong | `ValidationError` | |
 | `3040179` | Clearance mark missing for zero rate | `ValidationError` | |
 | `3040191` | Cannot get the next number | `NumberExhaustedError` | |
 | `3040192` | Failed to generate print format | `ProviderError` | |
 
-`f0501` codes:
+`f0501` codes. There is no field error range, so the other codes are `ProviderError`:
 
 | Code | Meaning | Unified error | `Reason` |
 | --- | --- | --- | --- |
@@ -589,7 +600,7 @@ Common codes:
 | `3050131` | Waiting for a queued issue, void or cancel | `ConflictError` | `RETRY_LATER` |
 | `3050141` | Invoice has an allowance | `ConflictError` | `VOID_BLOCKED_BY_ALLOWANCE` |
 
-`g0401` codes are `4040xxx`. `4040112` to `4040145` are field and format errors: `ValidationError`.
+`g0401` codes are `4040xxx`. `4040112` to `4040145` are field and format errors: `ValidationError`. The other codes are `ProviderError`.
 
 | Code | Meaning | Unified error | `Reason` |
 | --- | --- | --- | --- |
@@ -608,7 +619,7 @@ Common codes:
 | `4040163` | Wrong allowance type | `ConflictError` | |
 | `4040171`, `4040173` | Allowance more than the invoice total | `ValidationError` | |
 
-`g0501` codes:
+`g0501` codes. There is no field error range, so the other codes are `ProviderError`:
 
 | Code | Meaning | Unified error | `Reason` |
 | --- | --- | --- | --- |
@@ -621,7 +632,7 @@ Common codes:
 | `4050135` | Past the time limit | `ConflictError` | `PAST_DEADLINE` |
 | `4050141` | Waiting for a queued change | `ConflictError` | `RETRY_LATER` |
 
-`barcode` codes:
+`barcode` codes. The other codes are `ProviderError`:
 
 | Code | Meaning | Unified error | `Reason` |
 | --- | --- | --- | --- |
