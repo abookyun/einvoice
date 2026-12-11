@@ -536,7 +536,7 @@ The visible and hidden codes must match `[info 71: codes 3040131, 3040133]`. An 
 
 **Default class.** A code outside the tables and the ranges is a `ProviderError`. A code in a table keeps the class of its row, even when a range covers it.
 
-**Field or state.** The test is whether the caller has a field to fix. A message that starts with 「第n筆」 names a field of the request, so the code is a `ValidationError`. A message that starts with 「指定發票號碼」 or 「指定折讓單號」 is about the invoice or allowance that the request names, so the code is a `ConflictError` or a `NotFoundError`. The exception is a field of the request that does not match that invoice, as the date in `4040151` and the buyer in `4040157`. Those are `ValidationError`. A wrong type in such a message, as in `3050124`, `4040155`, `4040163` and `4050133`, is the type of that invoice or allowance. No field changes it, so it is a `ConflictError`.
+**Field or state.** [The unified model](../README.md#the-unified-model) gives the questions that pick a class. The second one asks whether the caller has a field to fix, and Amego's message shows the answer. A message that starts with 「第n筆」 names a field of the request, so the code is a `ValidationError`. A message that starts with 「指定發票號碼」 or 「指定折讓單號」 is about the invoice or allowance that the request names, so the code is a `ConflictError` or a `NotFoundError`. The exception is a field of the request that does not match that invoice, as the date in `4040151` and the buyer in `4040157`. Those are `ValidationError`. A wrong type in such a message, as in `3050124`, `4040155`, `4040163` and `4050133`, is the type of that invoice or allowance. No field changes it, so it is a `ConflictError`.
 
 Common codes:
 

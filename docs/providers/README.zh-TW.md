@@ -95,6 +95,14 @@ core 依品項算出稅額，也就是 input 的 `#tax_breakdown`。只有 core 
 | 發票 | `ValidationError`、`NotFoundError`、`ConflictError`、`NumberExhaustedError` | 請求違反財政部的規則，或發票不在需要的狀態。在每一家加值中心的意思都相同 |
 | 加值中心 | `AuthError`、`NetworkError`、`ProviderError`、`UnsupportedError` | 帳號、連線、加值中心自己的服務，或它不支援的功能 |
 
+為加值中心的錯誤代碼決定類別時，依序回答這些問題：
+
+1. 問題出在加值中心那一邊嗎？例如帳號、連線、它的服務，或它不支援的功能。是的話，類別在加值中心這一組。
+2. 呼叫端能修改請求裡的某個欄位來解決嗎？能的話是 `ValidationError`。如果只有這家加值中心不接受這個欄位，則是 `UnsupportedError`（見下方說明）。
+3. 都不是的話，問題出在請求指定的那張發票或折讓。它不存在時是 `NotFoundError`，狀態不對時是 `ConflictError`。
+
+`NumberExhaustedError` 是唯一不在這些問題裡的情況：賣方已經沒有發票號碼可以用。
+
 - core 會檢查所有加值中心都適用的 MIG 規則，例如欄位長度，所以每一家的結果都相同。adapter 只檢查自己加值中心的規則。
 - MIG 允許、但這家加值中心不接受的輸入，丟 `UnsupportedError`。例如欄位超過加值中心自己的長度限制，或品項單價必須是整數。換一家加值中心可能就能接受。`ValidationError` 表示輸入違反 MIG 的規則，或缺少這次呼叫需要的資料，所以任何一家都不會照原樣接受。
 - adapter 為了補上缺少的欄位而自己發出的查詢，屬於加值中心這一組。查詢失敗時，adapter 丟出帶有 `Reason::LOOKUP_FAILED` 的 `ProviderError`。錯誤訊息會指出它需要哪個欄位，`cause` 是查詢本身的錯誤。所以 `NotFoundError` 一定是指這次呼叫的對象本身不存在，例如它指定的那張發票。
