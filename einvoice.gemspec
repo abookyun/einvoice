@@ -21,7 +21,12 @@ Gem::Specification.new do |spec|
     "rubygems_mfa_required" => "true"
   }
 
-  spec.files         = `git ls-files -z`.split("\x0").reject { |f| f.match(%r{^(test|spec|features|docs)/}) }
+  # Ship the library, the license and the docs a user reads. Leave out the
+  # specs, the provider notes and the files for development and CI.
+  dev_files = %w[.coderabbit.yaml .gitignore .rspec Gemfile Rakefile]
+  spec.files = `git ls-files -z`.split("\x0").reject do |f|
+    f.start_with?("bin/", "test/", "spec/", "features/", "docs/", ".github/") || dev_files.include?(f)
+  end
   spec.bindir        = "exe"
   spec.executables   = spec.files.grep(%r{^exe/}) { |f| File.basename(f) }
   spec.require_paths = ["lib"]
