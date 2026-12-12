@@ -34,7 +34,7 @@
 2.0 還在 beta 階段，API 在 2.0.0 之前仍可能改變。需要 Ruby 3.3 以上。請鎖定確切的版本：
 
 ```ruby
-gem "einvoice", "2.0.0.beta1"
+gem "einvoice", "2.0.0.beta2"
 ```
 
 如果想追蹤最新的進度，可以改從 `main` 安裝：

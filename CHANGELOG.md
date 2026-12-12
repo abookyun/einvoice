@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.0.0.beta2] - 2026-12-12
+
+This release is about Amego. It has two breaking changes, both under Changed: `mode:` and `provider_options[:buyer_name]`.
+
 ### Changed
 - **Amego takes `mode:`, and it checks the account.** `:test` (the default) accepts only the shared test account, BAN `12345678`. `:production` refuses it. Both raise `ValidationError`. Amego has one host for test and production, so `mode:` cannot pick a host, as it does at ECPay and ezPay. `base_url:` does not change the check. Pass `mode: :production` with real credentials, also behind a proxy. Take it from where the app runs, not from the BAN.
 - **An Amego allowance no longer reads `provider_options[:buyer_name]`.** The name now comes from the reference, or from a query when the reference has none. An old call gets no error, and the option is ignored. A reference stored with `to_h` under 2.0.0.beta1 has no `buyer_name`, so add the name to the stored hash: `invoice: stored.merge("buyer_name" => name)`.

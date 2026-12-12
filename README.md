@@ -32,7 +32,7 @@ Other providers may follow. Most have less complete docs and no public test acco
 2.0 is in beta, and its API may still change before 2.0.0. It needs Ruby 3.3 or newer. Pin the exact version:
 
 ```ruby
-gem "einvoice", "2.0.0.beta1"
+gem "einvoice", "2.0.0.beta2"
 ```
 
 To follow the latest work, install from `main` instead:
