@@ -250,12 +250,12 @@ provider = Einvoice::Amego::Provider.new(**Einvoice::Amego::SANDBOX)
 Amego has one host for test and production. The account decides which one you use, so `mode:` checks the BAN instead: `:test` (default) accepts only the shared test account, and `:production` refuses it. `base_url:` does not change this, so a real BAN behind a proxy still needs `mode: :production`. Take `mode:` from where the app runs, not from the BAN, or the check always passes. Check a BAN in a settings form with `Einvoice::Amego.sandbox?(ban:)`.
 
 - **Amego picks the invoice number** (自動配號). Check remaining numbers for the current period with `provider.remaining_numbers`.
-- **Clock skew.** Amego rejects timestamps more than 60 seconds from its clock. Fetch it with `provider.server_time`.
+- **Clock skew.** Amego rejects timestamps more than 60 seconds from its clock. Fetch it with `provider.server_time`. If your clock is off, pass `clock: -> { Time.now + offset }` when you build the provider.
 - **A void is queued.** Amego accepts it at once, but a query right after it can still report the invoice as issued.
 - **An allowance needs the original invoice's buyer and date.** The reference from `issue` or `query` carries `invoice_datetime`, `buyer_ubn` and `buyer_name`, so no extra query is needed. Store the reference with `to_h`, and pass it back as it is. When the name or the date is missing, the adapter queries the invoice. After 180 days, it looks in `invoice_list` for the invoice date. The allowance date is today (Asia/Taipei).
 - **The allowance number is yours.** The adapter sends `allowance_id` as Amego's `AllowanceNumber`: at most 16 characters, and unique in the account.
 - **Carrier validation**: `validate_carrier({ type: "MOBILE_BARCODE", code: "/ABC1234" })` asks Amego whether a mobile barcode is registered. For a 愛心碼, use `Einvoice::MOF::DonationCodes` ([below](#財政部-lookups)).
-- **Anything else**: reach the other endpoints through `provider.raw(path, payload)`. Section 3 of the note lists them.
+- **Anything else**: reach the other endpoints through `provider.raw(path, payload)`. Section 3 of the note lists them. `/json/time` is a `GET`, so use `server_time` for it.
 - The details and the open questions are in [`docs/providers/amego/api.md`](docs/providers/amego/api.md).
 
 ### ezPay 簡單行動支付 (experimental)
