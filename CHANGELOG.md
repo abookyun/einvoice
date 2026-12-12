@@ -7,16 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Changed
-- **`Amego::Provider#allowance` no longer reads `provider_options[:buyer_name]`.** The buyer's name now comes only from the reference (`invoice.buyer_name`), or from a query when the reference has none. A call that still passes the option gets no error, and the option is ignored. A reference stored with `to_h` under 2.0.0.beta1 has no `buyer_name`, so add the name to the stored hash: `invoice: stored.merge("buyer_name" => name)`.
-- **`Amego::Provider` and `Amego::Client` take `mode:` (`:test` or `:production`, default `:test`).** `:test` accepts only the shared test account (BAN `12345678`), and `:production` refuses it. `base_url:` does not change this. Pass `mode: :production` with real credentials, also behind a proxy.
+- **Amego takes `mode:`, and it checks the account.** `:test` (the default) accepts only the shared test account, BAN `12345678`. `:production` refuses it. Both raise `ValidationError`. Amego has one host for test and production, so `mode:` cannot pick a host, as it does at ECPay and ezPay. `base_url:` does not change the check. Pass `mode: :production` with real credentials, also behind a proxy. Take it from where the app runs, not from the BAN.
+- **An Amego allowance no longer reads `provider_options[:buyer_name]`.** The name now comes from the reference, or from a query when the reference has none. An old call gets no error, and the option is ignored. A reference stored with `to_h` under 2.0.0.beta1 has no `buyer_name`, so add the name to the stored hash: `invoice: stored.merge("buyer_name" => name)`.
 
 ### Added
-- **Amego operational helpers.** Added `Einvoice::Amego.sandbox?(ban:)` for settings forms, `#server_time` for the unsigned `GET /json/time` endpoint, and `Amego::Provider#remaining_numbers` to sum active auto-assigned (`自動配號`) invoice numbers from `/json/track_all`.
-- **`buyer_name` on `InvoiceReference` and `IssueInvoiceResult`.** Both now carry the buyer name sent on the invoice (filtered as `[FILTERED]` in `inspect`, `to_s`, and `pp`) and preserve it from `issue` and `query` results. `Amego::Provider#allowance` reads `invoice.buyer_name` directly to skip the `/json/invoice_query` round-trip, and when looking up a reference without `buyer_name`, falls back to paged `/json/invoice_list` for the invoice date on code `51` (past 180 days).
+- **`buyer_name` in `InvoiceReference` and `IssueInvoiceResult`.** It is the name sent on the invoice, and `issue` and `query` fill it. `inspect`, `to_s` and `pp` show it as `[FILTERED]`. An Amego allowance takes the name from here, so it needs no query.
+- **An Amego allowance after 180 days.** When the reference has no name, the adapter queries the invoice. After 180 days, `invoice_query` gives code `51`. The adapter now looks in `invoice_list` for the invoice date. Before, the allowance failed.
+- **Amego helpers.** `Einvoice::Amego.sandbox?(ban:)` checks a BAN in a settings form, without raising. `#server_time` reads Amego's clock from `GET /json/time`. `Amego::Provider#remaining_numbers` counts the 自動配號 numbers left in a period.
 
 ### Fixed
-- **`Amego::Client#request` and `Amego::Provider#raw` support no-data endpoints.** Omitting `payload` or passing `nil` now sends an empty `data` string (`""`) and signs over it, allowing calls to endpoints such as `/json/lottery_type`.
-- **`Amego::Errors` classification gaps.** Fixed `3040192` (print format generation error) being misclassified as `ValidationError` instead of `ProviderError`; added `ALLOWANCE_FIELD_ERRORS` (`4040112..4040145`) and missing `g0401`/`f0501`/`g0501` conflict/validation mappings; attached `Reason::PAST_DEADLINE` to code `51`; and mapped `9000113` to `NotFoundError` with `Reason::CARRIER_NOT_REGISTERED` while keeping `validate_carrier` returning `false`.
+- **Amego `raw` can call endpoints that take no data.** `Client#request` and `Provider#raw` take no payload, or `nil`. They send an empty `data` and sign it, as `/json/lottery_type` needs.
+- **Amego error codes.** `3040192` (the print format failed) was a `ValidationError`. It is a `ProviderError` now. Codes that the tables left out now have a class: the allowance field errors `4040112` to `4040145`, and the conflict and field errors of `g0401`, `f0501` and `g0501`. Code `51` has `Reason::PAST_DEADLINE`. `9000113` (a mobile barcode that is not registered) is a `NotFoundError` with `Reason::CARRIER_NOT_REGISTERED`. `validate_carrier` still returns `false` for it.
 
 ## [2.0.0.beta1] - 2026-12-02
 
