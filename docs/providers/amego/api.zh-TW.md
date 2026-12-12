@@ -272,7 +272,7 @@ reference 缺少名稱或日期時，adapter 會呼叫 `invoice_query`，補上�
 | （當下） | `AllowanceDate` | UTC+8 的今天，`Ymd`。Amego 要求必填，它就是這次折讓的日期 |
 | （固定） | `AllowanceType` | `2` |
 | `invoice.buyer_ubn`，沒有時用查詢結果 | `BuyerIdentifier` | 兩者都沒有時為 `0000000000`。必須和原發票一致 |
-| `invoice.buyer_name`，沒有時取自查詢 | `BuyerName` | 必須和原發票一致 |
+| `invoice.buyer_name`，沒有時取自查詢 | `BuyerName` | Amego 不會和原發票比對。B2C 和 B2B 送出不同的名稱都被接受（2026-12-11 手動觀察）。adapter 送出原發票的名稱，讓兩者一致 |
 | `invoice.number` | `ProductItem[].OriginalInvoiceNumber` | |
 | `invoice.invoice_datetime`，沒有時取自查詢 | `ProductItem[].OriginalInvoiceDate` | UTC+8 的 `Ymd` |
 | `items[]` | `ProductItem[]` | `description` → `OriginalDescription`、`quantity` → `Quantity`，再加上 core 明細中該列的 `Amount`、`Tax` 和 `TaxType`。金額不含稅。`UnitPrice` 是 `Amount / Quantity`，四捨五入到小數點後 7 位。見 4.3 |

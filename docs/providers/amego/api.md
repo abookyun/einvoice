@@ -270,7 +270,7 @@ The void is asynchronous. `code` `0` means Amego accepted the void into its queu
 | (now) | `AllowanceDate` | Today in UTC+8, `Ymd`. Amego requires it, and it is the date of this allowance |
 | (fixed) | `AllowanceType` | `2` |
 | `invoice.buyer_ubn`, else the query | `BuyerIdentifier` | `0000000000` when neither has one. Must match the original invoice |
-| `invoice.buyer_name`, else the lookup | `BuyerName` | Must match the original invoice |
+| `invoice.buyer_name`, else the lookup | `BuyerName` | Amego does not check it against the original invoice. It took a different name for B2C and for B2B (seen by hand, 2026-12-11). The adapter sends the original name, so the two stay the same |
 | `invoice.number` | `ProductItem[].OriginalInvoiceNumber` | |
 | `invoice.invoice_datetime`, else the query | `ProductItem[].OriginalInvoiceDate` | `Ymd` in UTC+8 |
 | `items[]` | `ProductItem[]` | `description` → `OriginalDescription`, `quantity` → `Quantity`, plus the line's `Amount`, `Tax` and `TaxType` from the core. Amounts exclude tax. `UnitPrice` is `Amount / Quantity`, rounded to 7 decimal places. See 4.3 |
