@@ -15,10 +15,9 @@ module Einvoice
     #   can still report the invoice as issued.
     # - An allowance needs the original invoice's buyer and date. The reference
     #   from {#issue} or {#query} carries +invoice_datetime+, +buyer_ubn+ and
-    #   +buyer_name+, so the adapter skips +invoice_query+. When +buyer_name+ or
-    #   +invoice_datetime+ is missing, it queries the invoice (falling back to
-    #   +invoice_list+ for the invoice date on code 51 past 180 days), unless
-    #   +provider_options+ gives +buyer_name+ and the reference has the date.
+    #   +buyer_name+, so the adapter makes no query. When the reference lacks the
+    #   name or the date, it queries the invoice. After 180 days, that query
+    #   gives code 51, and the adapter looks in +invoice_list+ for the date.
     class Provider < ::Einvoice::Provider
       CAPABILITIES = Set[
         Capability::ISSUE,
@@ -176,16 +175,15 @@ module Einvoice
         raise ProviderError.new("Amego returned no invoice data", provider: name, raw: data)
       end
 
-      # The original invoice's buyer and date (docs, section 4.1). The reference
-      # from {#issue} or {#query} carries the date, 統一編號 and buyer name. When
-      # +buyer_name+ (or +invoice_datetime+) is missing and +provider_options+
-      # does not supply +buyer_name+, the adapter queries +invoice_query+ (falling
-      # back to +invoice_list+ on code 51 past 180 days). A failed lookup is the
-      # provider's error, not the invoice's: a NotFoundError would read as "the
-      # invoice of this call does not exist".
+      # The original invoice's buyer and date (docs, section 4.1). They come from
+      # the reference only, so the name has one source. When the reference lacks
+      # the name or the date, the adapter queries +invoice_query+, and on code 51
+      # (after 180 days) +invoice_list+. A failed lookup is the provider's error,
+      # not the invoice's: a NotFoundError would read as "the invoice of this
+      # call does not exist".
       def original_invoice(parsed)
         reference = parsed.invoice
-        buyer_name = presence(Payload.string_keys(parsed.provider_options)["buyer_name"]) || reference.buyer_name
+        buyer_name = reference.buyer_name
         if buyer_name && reference.invoice_datetime
           return { buyer_identifier: reference.buyer_ubn || Payload::CONSUMER_ID, buyer_name: buyer_name,
                    invoice_datetime: reference.invoice_datetime }

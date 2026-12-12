@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Changed
+- **`Amego::Provider#allowance` no longer reads `provider_options[:buyer_name]`.** The buyer's name now comes only from the reference (`invoice.buyer_name`), or from a query when the reference has none. A call that still passes the option gets no error, and the option is ignored. A reference stored with `to_h` under 2.0.0.beta1 has no `buyer_name`, so add the name to the stored hash: `invoice: stored.merge("buyer_name" => name)`.
 - **`Amego::Provider` and `Amego::Client` take `mode:` (`:test` or `:production`, default `:test`).** `:test` accepts only the shared test account (BAN `12345678`), and `:production` refuses it. `base_url:` does not change this. Pass `mode: :production` with real credentials, also behind a proxy.
 
 ### Added

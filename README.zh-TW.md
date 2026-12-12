@@ -254,7 +254,7 @@ Amego 的測試和正式環境用同一個主機，由帳號決定是哪一個�
 - **發票號碼由 Amego 配發**（自動配號）。可用 `provider.remaining_numbers` 查詢當期剩餘張數。
 - **時間差限制。** Amego 要求請求時間與伺服器誤差在 ±60 秒內，可用 `provider.server_time` 取得伺服器時間。
 - **作廢會進入佇列。** Amego 會馬上接受作廢，但作廢後馬上查詢，結果仍可能是已開立。
-- **折讓需要原發票的買方資料和日期。** `issue` 或 `query` 回傳的 reference 已經帶有 `invoice_datetime`、`buyer_ubn` 和 `buyer_name`，所以不需要額外查詢。如果少了 `buyer_name` 或日期，adapter 會查詢原發票（超過 180 天時改用發票日期查 `invoice_list`），或者也可以搭配 `invoice_datetime` 傳入 `provider_options: { buyer_name: }`。折讓日期是今天（Asia/Taipei）。
+- **折讓需要原發票的買方資料和日期。** `issue` 或 `query` 回傳的 reference 已經帶有 `invoice_datetime`、`buyer_ubn` 和 `buyer_name`，所以不需要額外查詢。請用 `to_h` 存下 reference，之後原樣傳回。如果少了名稱或日期，adapter 會查詢原發票；超過 180 天時，改用發票日期查 `invoice_list`。折讓日期是今天（Asia/Taipei）。
 - **折讓單號由你指定。** `allowance_id` 會當成 Amego 的 `AllowanceNumber` 送出：最多 16 字元，同一帳號內不能重複。
 - **載具驗證**：`validate_carrier({ type: "MOBILE_BARCODE", code: "/ABC1234" })` 會向 Amego 查詢手機條碼是否已註冊。愛心碼請用 `Einvoice::MOF::DonationCodes`（[見下方](#財政部查詢)）。
 - **其他功能**：其他 endpoint 請用 `provider.raw(path, payload)` 呼叫。筆記的第 3 節列出了這些 endpoint。

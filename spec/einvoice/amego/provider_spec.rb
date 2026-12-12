@@ -203,21 +203,29 @@ RSpec.describe Einvoice::Amego::Provider, "adapter details" do
       expect(amego.data.first).to include("BuyerIdentifier" => "0000000000", "BuyerName" => "王小明")
     end
 
-    it "skips the query when provider_options gives the buyer's name, overriding reference.buyer_name" do
+    it "takes the buyer's name from a stored reference hash, without a query" do
       issued = provider.issue(issue_input)
-      credit(issued, invoice: issued.reference.with(buyer_name: nil), provider_options: { buyer_name: "王小明" })
+      stored = JSON.parse(JSON.generate(issued.reference.to_h))
+      credit(issued, invoice: stored.merge("buyer_name" => "李四"))
       expect(amego.requests.map { |r| r[:path] }).to eq(%w[/json/f0401 /json/g0401])
+      expect(amego.data.first["BuyerName"]).to eq("李四")
+    end
+
+    it "ignores provider_options[:buyer_name]" do
+      issued = provider.issue(issue_input)
+      credit(issued, provider_options: { buyer_name: "李四" })
+      expect(amego.data.first["BuyerName"]).to eq(issued.reference.buyer_name)
 
       issued2 = provider.issue(issue_input.merge(order_id: "ORDER_2"))
-      credit(issued2, allowance_id: "AL_Y", provider_options: { buyer_name: "李四" })
-      expect(amego.path).to eq("/json/g0401")
-      expect(amego.data.first["BuyerName"]).to eq("李四")
+      credit(issued2, allowance_id: "AL_Y", invoice: issued2.reference.with(buyer_name: nil),
+                      provider_options: { buyer_name: "李四" })
+      expect(amego.path(-2)).to eq("/json/invoice_query")
+      expect(amego.data.first["BuyerName"]).to eq(issued2.reference.buyer_name)
     end
 
     it "takes the date from the query when the reference has none" do
       issued = provider.issue(issue_input)
-      credit(issued, invoice: issued.reference.with(invoice_datetime: nil),
-                     provider_options: { buyer_name: "王小明" })
+      credit(issued, invoice: issued.reference.with(invoice_datetime: nil))
 
       expect(amego.path(-2)).to eq("/json/invoice_query")
       expect(amego.data.first["ProductItem"].first["OriginalInvoiceDate"])
