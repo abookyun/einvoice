@@ -309,10 +309,13 @@ module Einvoice
         now_str = leaf["now"].to_s
         return end_num - start_num + 1 if now_str.empty?
 
+        # +now+ is the last number issued, so start - 1 (none yet) to end.
         now_num = Integer(now_str, 10, exception: false)
-        raise ProviderError.new("Amego returned an invalid track position", provider: name, raw: leaf) if now_num.nil?
+        if now_num.nil? || now_num < start_num - 1 || now_num > end_num
+          raise ProviderError.new("Amego returned an invalid track position", provider: name, raw: leaf)
+        end
 
-        [end_num - now_num, 0].max
+        end_num - now_num
       end
     end
   end

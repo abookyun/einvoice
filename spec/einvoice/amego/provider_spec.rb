@@ -322,6 +322,27 @@ RSpec.describe Einvoice::Amego::Provider, "adapter details" do
                                          "start" => "00000000", "end" => "00000099", "now" => "bad" }])
       )
       expect { provider.remaining_numbers }.to raise_error(Einvoice::ProviderError, /invalid track position/)
+
+      # Below start - 1, or past end.
+      %w[00000098 00000200].each do |now|
+        stub_request(:post, "#{FakeAmego::BASE_URL}/json/track_all").to_return(
+          body: JSON.generate("code" => 0, "msg" => "",
+                              "data" => [{ "layer" => 3, "category" => 1, "status" => 1, "TrackApiCode" => "",
+                                           "start" => "00000100", "end" => "00000199", "now" => now }])
+        )
+        expect { provider.remaining_numbers }.to raise_error(Einvoice::ProviderError, /invalid track position/)
+      end
+    end
+
+    it "accepts a position from start - 1 (none issued) to end (all issued)" do
+      { "00000099" => 100, "00000150" => 49, "00000199" => 0 }.each do |now, remaining|
+        stub_request(:post, "#{FakeAmego::BASE_URL}/json/track_all").to_return(
+          body: JSON.generate("code" => 0, "msg" => "",
+                              "data" => [{ "layer" => 3, "category" => 1, "status" => 1, "TrackApiCode" => "",
+                                           "start" => "00000100", "end" => "00000199", "now" => now }])
+        )
+        expect(provider.remaining_numbers).to eq(remaining)
+      end
     end
   end
 end
