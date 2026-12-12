@@ -183,13 +183,15 @@ A track is set to one mode in the back office (發票作業 > 發票字軌列表
 | --- | --- | --- | --- |
 | `issue` | `f0401` | | `track_api_code`, `brand_name`, `detail_amount_round`, `tax_adjustment` |
 | `void` | `f0501` | `number` | |
-| `allowance` | `g0401` | `number`, `invoice_datetime`, `buyer_ubn` | `buyer_name` |
+| `allowance` | `g0401` | `number`, `invoice_datetime`, `buyer_ubn`, `buyer_name` | |
 | `void_allowance` | `g0501` | `allowance_number` | |
 | `query` | `invoice_query` | `order_id`, or `number` | |
 
 Each call sends one entry, also to the array endpoints (2.3).
 
-**Allowance data from a query.** `g0401` needs the original invoice date and its buyer (`BuyerIdentifier`, `BuyerName`). A reference from `issue` or `query` has the date and `buyer_ubn`, but no buyer name. So the adapter calls `invoice_query` first, and takes the name. It also takes the date and the 統一編號 when the reference has none. When `provider_options` gives `buyer_name`, and the reference has `invoice_datetime`, the adapter skips the query. The query only works within 180 days. After that, the caller must give both. If the query fails, or the invoice it finds has no date, the adapter raises `ProviderError` with `LOOKUP_FAILED` ([the unified model](../README.md#the-unified-model)).
+**Allowance data from the reference.** `g0401` needs the original invoice date and its buyer (`BuyerIdentifier`, `BuyerName`). A reference from `issue` or `query` has the date, `buyer_ubn` and `buyer_name`, so the adapter makes no query. Only the reference gives the name. `provider_options` does not.
+
+When the reference lacks the name or the date, the adapter calls `invoice_query` and takes the missing fields. `invoice_query` works only within 180 days. After that, it gives code `51` (`PAST_DEADLINE`). If the reference has `invoice_datetime`, the adapter then looks in `invoice_list` for that date, page by page. If the lookup fails, or the invoice has no date, the adapter raises `ProviderError` with `LOOKUP_FAILED` ([the unified model](../README.md#the-unified-model)).
 
 **Constructor settings.** `ban`, `app_key`, `mode`, `base_url`, `timeout` and `clock`. Amego has one host, so `mode` checks the BAN instead of picking a host (2.2):
 
@@ -245,7 +247,7 @@ Result:
 | `invoice_number` | `invoice_number` |
 | `invoice_datetime` | `invoice_time` (Unix time), UTC+8 |
 | `random_code` | `random_number` |
-| `order_id`, `total_amount` | The input |
+| `order_id`, `total_amount`, `buyer_ubn`, `buyer_name` | The input (with `BuyerName` fallback when omitted) |
 | `status` | `ISSUED` |
 | `reference` | Built from the fields above |
 
@@ -268,7 +270,7 @@ The void is asynchronous. `code` `0` means Amego accepted the void into its queu
 | (now) | `AllowanceDate` | Today in UTC+8, `Ymd`. Amego requires it, and it is the date of this allowance |
 | (fixed) | `AllowanceType` | `2` |
 | `invoice.buyer_ubn`, else the query | `BuyerIdentifier` | `0000000000` when neither has one. Must match the original invoice |
-| `provider_options[:buyer_name]`, else the query | `BuyerName` | Must match the original invoice |
+| `invoice.buyer_name`, else the lookup | `BuyerName` | Amego does not check it against the original invoice. It took a different name for B2C and for B2B (seen by hand, 2026-12-11). The adapter sends the original name, so the two stay the same |
 | `invoice.number` | `ProductItem[].OriginalInvoiceNumber` | |
 | `invoice.invoice_datetime`, else the query | `ProductItem[].OriginalInvoiceDate` | `Ymd` in UTC+8 |
 | `items[]` | `ProductItem[]` | `description` → `OriginalDescription`, `quantity` → `Quantity`, plus the line's `Amount`, `Tax` and `TaxType` from the core. Amounts exclude tax. `UnitPrice` is `Amount / Quantity`, rounded to 7 decimal places. See 4.3 |

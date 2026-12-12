@@ -111,6 +111,7 @@ module Einvoice
             order_id: parsed.order_id,
             total_amount: parsed.amount.total_amount,
             buyer_ubn: parsed.resolved_category == InvoiceCategory::B2B ? parsed.buyer&.ubn : nil,
+            buyer_name: data["buyerTitle"] || data["receiverName"],
             tax_type: tax_type,
             tax_rate: parsed.tax_rate,
             status: InvoiceStatus::ISSUED,

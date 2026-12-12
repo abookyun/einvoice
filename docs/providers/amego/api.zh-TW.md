@@ -185,13 +185,15 @@ Amego 對實際送出的字串計算簽章。JSON 的排版也是輸入的一部
 | --- | --- | --- | --- |
 | `issue` | `f0401` | | `track_api_code`、`brand_name`、`detail_amount_round`、`tax_adjustment` |
 | `void` | `f0501` | `number` | |
-| `allowance` | `g0401` | `number`、`invoice_datetime`、`buyer_ubn` | `buyer_name` |
+| `allowance` | `g0401` | `number`、`invoice_datetime`、`buyer_ubn`、`buyer_name` | |
 | `void_allowance` | `g0501` | `allowance_number` | |
 | `query` | `invoice_query` | `order_id` 或 `number` | |
 
 每次呼叫只送一筆資料，接受陣列的 endpoint 也一樣（2.3）。
 
-**折讓資料從查詢取得。** `g0401` 需要原發票的日期和買方（`BuyerIdentifier`、`BuyerName`）。`issue` 或 `query` 回傳的 reference 有日期和 `buyer_ubn`，但沒有買方名稱。所以 adapter 會先呼叫 `invoice_query`，取得名稱。reference 沒有日期或統一編號時，也一起取得。如果 `provider_options` 給了 `buyer_name`，而且 reference 有 `invoice_datetime`，adapter 就不查詢。查詢只能查 180 天內的發票。超過之後，呼叫端必須兩者都提供。查詢失敗，或查到的發票沒有日期時，adapter 丟出帶有 `LOOKUP_FAILED` 的 `ProviderError`（[unified model](../README.zh-TW.md#unified-model)）。
+**折讓資料從 reference 取得。** `g0401` 需要原發票的日期和買方（`BuyerIdentifier`、`BuyerName`）。`issue` 或 `query` 回傳的 reference 已經有日期、`buyer_ubn` 和 `buyer_name`，所以 adapter 不需要查詢。名稱只從 reference 取得，`provider_options` 不提供名稱。
+
+reference 缺少名稱或日期時，adapter 會呼叫 `invoice_query`，補上缺少的欄位。`invoice_query` 只能查 180 天內的發票，超過時回傳代碼 `51`（`PAST_DEADLINE`）。這時如果 reference 有 `invoice_datetime`，adapter 會用這個日期查 `invoice_list`，逐頁尋找。查詢失敗，或查到的發票沒有日期時，adapter 丟出帶有 `LOOKUP_FAILED` 的 `ProviderError`（[unified model](../README.zh-TW.md#unified-model)）。
 
 **建構參數。** `ban`、`app_key`、`mode`、`base_url`、`timeout` 和 `clock`。Amego 只有一台主機，所以 `mode` 不選主機，而是檢查 BAN（2.2）：
 
@@ -247,7 +249,7 @@ Amego 對實際送出的字串計算簽章。JSON 的排版也是輸入的一部
 | `invoice_number` | `invoice_number` |
 | `invoice_datetime` | `invoice_time`（Unix time），UTC+8 |
 | `random_code` | `random_number` |
-| `order_id`、`total_amount` | 輸入值 |
+| `order_id`、`total_amount`、`buyer_ubn`、`buyer_name` | 輸入值（未給時為實際送出的 `BuyerName` 預設值） |
 | `status` | `ISSUED` |
 | `reference` | 用上面的欄位組成 |
 
@@ -270,7 +272,7 @@ Amego 對實際送出的字串計算簽章。JSON 的排版也是輸入的一部
 | （當下） | `AllowanceDate` | UTC+8 的今天，`Ymd`。Amego 要求必填，它就是這次折讓的日期 |
 | （固定） | `AllowanceType` | `2` |
 | `invoice.buyer_ubn`，沒有時用查詢結果 | `BuyerIdentifier` | 兩者都沒有時為 `0000000000`。必須和原發票一致 |
-| `provider_options[:buyer_name]`，沒有時取自查詢 | `BuyerName` | 必須和原發票一致 |
+| `invoice.buyer_name`，沒有時取自查詢 | `BuyerName` | Amego 不會和原發票比對。B2C 和 B2B 送出不同的名稱都被接受（2026-12-11 手動觀察）。adapter 送出原發票的名稱，讓兩者一致 |
 | `invoice.number` | `ProductItem[].OriginalInvoiceNumber` | |
 | `invoice.invoice_datetime`，沒有時取自查詢 | `ProductItem[].OriginalInvoiceDate` | UTC+8 的 `Ymd` |
 | `items[]` | `ProductItem[]` | `description` → `OriginalDescription`、`quantity` → `Quantity`，再加上 core 明細中該列的 `Amount`、`Tax` 和 `TaxType`。金額不含稅。`UnitPrice` 是 `Amount / Quantity`，四捨五入到小數點後 7 位。見 4.3 |

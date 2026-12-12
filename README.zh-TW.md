@@ -93,7 +93,7 @@ provider.void(invoice: issued.reference, reason: "客戶取消")
 
 `issued.reference` 是一個 `InvoiceReference`。之後作廢這張發票、開折讓或查詢時，加值中心需要的資料都在裡面：
 
-- 號碼、`invoice_datetime`、`random_code`、`order_id`、`total_amount`、`buyer_ubn`
+- 號碼、`invoice_datetime`、`random_code`、`order_id`、`total_amount`、`buyer_ubn`、`buyer_name`
 - `tax_type` 和 `tax_rate`，開折讓時會用到
 
 請把它和訂單一起存起來，之後再傳回來：
@@ -184,7 +184,8 @@ end
 ### 帳號金鑰與買方資料
 
 - 結果物件的 `inspect`、`to_s` 和 `pp` 會把 `raw` 顯示成 `[FILTERED]`，因為 `raw` 是加值中心的回應，裡面有買方的資料。需要時，請直接讀 `#raw`。
-- `Buyer` 的姓名、email、地址和電話也會顯示成 `[FILTERED]`，不論它在哪個輸入或結果裡。`ubn` 照常顯示。
+- `Buyer` 的姓名、email、地址和電話也會顯示成 `[FILTERED]`，不論它在哪個輸入或結果裡。`ubn` 照常顯示。`InvoiceReference` 和 `IssueInvoiceResult` 也會在 `inspect`、`to_s` 和 `pp` 把 `buyer_name` 顯示成 `[FILTERED]`。
+- 對所有輸入、結果和 reference 來說，`to_h` 和欄位值本身都保存發票資料，包含個人資料；如何儲存或傳遞由呼叫端自行決定。
 - adapter 的 client 會把金鑰顯示成 `[FILTERED]`。
 - `base_url` 必須使用 https。只有 localhost 可以用 http，方便測試。網址裡不能有帳號、密碼、查詢字串或 fragment。
 
@@ -253,7 +254,7 @@ Amego 的測試和正式環境用同一個主機，由帳號決定是哪一個�
 - **發票號碼由 Amego 配發**（自動配號）。可用 `provider.remaining_numbers` 查詢當期剩餘張數。
 - **時間差限制。** Amego 要求請求時間與伺服器誤差在 ±60 秒內，可用 `provider.server_time` 取得伺服器時間。
 - **作廢會進入佇列。** Amego 會馬上接受作廢，但作廢後馬上查詢，結果仍可能是已開立。
-- **折讓需要原發票的買方資料和日期。** reference 有日期和統一編號，但沒有買方名稱，所以 adapter 會先查詢原發票取得名稱。如果要省略查詢（例如超過 180 天的發票），請傳 `provider_options: { buyer_name: }`。折讓日期是今天（Asia/Taipei）。
+- **折讓需要原發票的買方資料和日期。** `issue` 或 `query` 回傳的 reference 已經帶有 `invoice_datetime`、`buyer_ubn` 和 `buyer_name`，所以不需要額外查詢。請用 `to_h` 存下 reference，之後原樣傳回。如果少了名稱或日期，adapter 會查詢原發票；超過 180 天時，改用發票日期查 `invoice_list`。折讓日期是今天（Asia/Taipei）。
 - **折讓單號由你指定。** `allowance_id` 會當成 Amego 的 `AllowanceNumber` 送出：最多 16 字元，同一帳號內不能重複。
 - **載具驗證**：`validate_carrier({ type: "MOBILE_BARCODE", code: "/ABC1234" })` 會向 Amego 查詢手機條碼是否已註冊。愛心碼請用 `Einvoice::MOF::DonationCodes`（[見下方](#財政部查詢)）。
 - **其他功能**：其他 endpoint 請用 `provider.raw(path, payload)` 呼叫。筆記的第 3 節列出了這些 endpoint。

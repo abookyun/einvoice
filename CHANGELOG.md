@@ -7,10 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Changed
+- **`Amego::Provider#allowance` no longer reads `provider_options[:buyer_name]`.** The buyer's name now comes only from the reference (`invoice.buyer_name`), or from a query when the reference has none. A call that still passes the option gets no error, and the option is ignored. A reference stored with `to_h` under 2.0.0.beta1 has no `buyer_name`, so add the name to the stored hash: `invoice: stored.merge("buyer_name" => name)`.
 - **`Amego::Provider` and `Amego::Client` take `mode:` (`:test` or `:production`, default `:test`).** `:test` accepts only the shared test account (BAN `12345678`), and `:production` refuses it. `base_url:` does not change this. Pass `mode: :production` with real credentials, also behind a proxy.
 
 ### Added
 - **Amego operational helpers.** Added `Einvoice::Amego.sandbox?(ban:)` for settings forms, `#server_time` for the unsigned `GET /json/time` endpoint, and `Amego::Provider#remaining_numbers` to sum active auto-assigned (`自動配號`) invoice numbers from `/json/track_all`.
+- **`buyer_name` on `InvoiceReference` and `IssueInvoiceResult`.** Both now carry the buyer name sent on the invoice (filtered as `[FILTERED]` in `inspect`, `to_s`, and `pp`) and preserve it from `issue` and `query` results. `Amego::Provider#allowance` reads `invoice.buyer_name` directly to skip the `/json/invoice_query` round-trip, and when looking up a reference without `buyer_name`, falls back to paged `/json/invoice_list` for the invoice date on code `51` (past 180 days).
 
 ### Fixed
 - **`Amego::Client#request` and `Amego::Provider#raw` support no-data endpoints.** Omitting `payload` or passing `nil` now sends an empty `data` string (`""`) and signs over it, allowing calls to endpoints such as `/json/lottery_type`.

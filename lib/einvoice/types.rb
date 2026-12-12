@@ -208,6 +208,7 @@ module Einvoice
   # provider for it, or raises ValidationError naming the field.
   #
   # +invoice_datetime+ is a Time in UTC+8. +buyer_ubn+ is nil for a consumer.
+  # +buyer_name+ is the name sent on the invoice (filtered in inspect).
   # +tax_type+ and +tax_rate+ are the invoice's, so an allowance can take them
   # from here. +tax_type+ is MIXED when the items differ.
   #
@@ -216,10 +217,24 @@ module Einvoice
   # UTC+8. Pass the Hash back as +invoice:+, as it is or after a JSON round
   # trip, and Input reads the same reference.
   InvoiceReference = Data.define(:number, :invoice_datetime, :random_code, :order_id, :total_amount,
-                                 :buyer_ubn, :tax_type, :tax_rate) do
+                                 :buyer_ubn, :buyer_name, :tax_type, :tax_rate) do
     def initialize(number: nil, invoice_datetime: nil, random_code: nil, order_id: nil,
-                   total_amount: nil, buyer_ubn: nil, tax_type: nil, tax_rate: nil)
+                   total_amount: nil, buyer_ubn: nil, buyer_name: nil, tax_type: nil, tax_rate: nil)
       super
+    end
+
+    def inspect
+      fields = members.map do |key|
+        value = public_send(key)
+        shown = key == :buyer_name && !value.nil? ? Redaction::FILTERED : value.inspect
+        "#{key}=#{shown}"
+      end
+      "#<data #{self.class.name} #{fields.join(', ')}>"
+    end
+    alias to_s inspect
+
+    def pretty_print(printer)
+      printer.text(inspect)
     end
 
     def to_h
@@ -243,18 +258,24 @@ module Einvoice
   # --- Issue results ---
 
   # +invoice_datetime+ is a Time in UTC+8 (MIG InvoiceDate and InvoiceTime).
-  # +buyer_ubn+ is nil for a consumer. +tax_type+ is TaxType.of the input, so
-  # MIXED for a mixed-tax invoice, and +tax_rate+ is the input's rate.
+  # +buyer_ubn+ is nil for a consumer. +buyer_name+ is the name sent on the
+  # invoice (filtered in inspect). +tax_type+ is TaxType.of the input, so MIXED
+  # for a mixed-tax invoice, and +tax_rate+ is the input's rate.
   IssueInvoiceResult = Data.define(
-    :invoice_number, :invoice_datetime, :random_code, :order_id, :total_amount, :buyer_ubn, :tax_type,
-    :tax_rate, :status, :raw
+    :invoice_number, :invoice_datetime, :random_code, :order_id, :total_amount, :buyer_ubn, :buyer_name,
+    :tax_type, :tax_rate, :status, :raw
   ) do
     include Redaction::Raw
+
+    def initialize(invoice_number:, invoice_datetime:, random_code:, order_id:, total_amount:, buyer_ubn:,
+                   tax_type:, tax_rate:, status:, raw:, buyer_name: nil)
+      super
+    end
 
     def reference
       InvoiceReference.new(number: invoice_number, invoice_datetime: invoice_datetime,
                            random_code: random_code, order_id: order_id,
-                           total_amount: total_amount, buyer_ubn: buyer_ubn,
+                           total_amount: total_amount, buyer_ubn: buyer_ubn, buyer_name: buyer_name,
                            tax_type: tax_type, tax_rate: tax_rate)
     end
   end
@@ -359,7 +380,7 @@ module Einvoice
       InvoiceReference.new(number: invoice_number, invoice_datetime: invoice_datetime,
                            random_code: random_code, order_id: order_id,
                            total_amount: amount&.total_amount, buyer_ubn: buyer&.ubn,
-                           tax_type: tax_type, tax_rate: tax_rate)
+                           buyer_name: buyer&.name, tax_type: tax_type, tax_rate: tax_rate)
     end
   end
 end

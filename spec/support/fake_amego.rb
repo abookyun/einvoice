@@ -90,6 +90,7 @@ class FakeAmego
     when "/json/g0401" then array!(data) { allowance(data.first) }
     when "/json/g0501" then array!(data) { void_allowance(data.first) }
     when "/json/invoice_query" then query(data)
+    when "/json/invoice_list" then invoice_list(data)
     when "/json/barcode" then barcode(data)
     when "/json/lottery_type" then reply(code: 0, msg: "", data: [{ "type" => 11, "name" => "特別獎(1,000萬)" }])
     when "/json/track_all" then track_all
@@ -219,6 +220,36 @@ class FakeAmego
       "layer" => 1, "code" => code, "start" => start_num, "end" => end_num, "total_booklet" => 1,
       "data" => [{ "layer" => 2, "code" => code, "start" => start_num, "end" => end_num,
                    "total_booklet" => 1, "data" => [leaf] }]
+    }
+  end
+
+  # --- invoice_list ------------------------------------------------------------
+
+  def invoice_list(data)
+    date_start = data["date_start"].to_s
+    date_end = data["date_end"].to_s
+    limit = (data["limit"] || 20).to_i
+    page = (data["page"] || 1).to_i
+    matched = @invoices.values.select { |inv| ymd(inv["time"]).between?(date_start, date_end) }
+    page_total = matched.empty? ? 0 : (matched.size.to_f / limit).ceil
+    slice = matched.slice((page - 1) * limit, limit) || []
+    reply(code: 0, msg: "", page_total: page_total, page_now: page, data_total: matched.size,
+          data: slice.map { |inv| list_entry(inv) })
+  end
+
+  def list_entry(invoice)
+    data = invoice["data"]
+    {
+      "invoice_number" => invoice["number"], "invoice_type" => invoice["type"], "invoice_status" => 99,
+      "invoice_date" => ymd(invoice["time"]).to_i,
+      "invoice_time" => invoice["time"].getlocal("+08:00").strftime("%H:%M:%S"),
+      "buyer_identifier" => data["BuyerIdentifier"], "buyer_name" => data["BuyerName"],
+      "buyer_address" => data["BuyerAddress"], "buyer_telephone_number" => data["BuyerTelephoneNumber"],
+      "buyer_email_address" => data["BuyerEmailAddress"],
+      "sales_amount" => data["SalesAmount"], "free_tax_sales_amount" => data["FreeTaxSalesAmount"],
+      "zero_tax_sales_amount" => data["ZeroTaxSalesAmount"], "tax_type" => data["TaxType"].to_i,
+      "tax_rate" => data["TaxRate"], "tax_amount" => data["TaxAmount"], "total_amount" => data["TotalAmount"],
+      "random_number" => invoice["random"], "order_id" => invoice["order_id"]
     }
   end
 

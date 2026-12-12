@@ -72,7 +72,8 @@ module Einvoice
       def issue(input)
         parsed = Input.issue(input, provider: name)
         assert_currency_supported!(parsed.currency)
-        result = @client.request("/Api/invoice_issue", VERSION[:issue], Payload.issue(parsed), operation: :issue)
+        data = Payload.issue(parsed)
+        result = @client.request("/Api/invoice_issue", VERSION[:issue], data, operation: :issue)
         @client.verify_check_code!(result)
 
         IssueInvoiceResult.new(
@@ -82,6 +83,7 @@ module Einvoice
           order_id: result["MerchantOrderNo"].to_s,
           total_amount: amount(result, "TotalAmt"),
           buyer_ubn: parsed.buyer&.ubn,
+          buyer_name: data["BuyerName"],
           tax_type: parsed.resolved_tax_type,
           tax_rate: parsed.tax_rate,
           status: InvoiceStatus::ISSUED,

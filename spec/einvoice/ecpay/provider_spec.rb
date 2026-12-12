@@ -72,6 +72,7 @@ RSpec.describe Einvoice::ECPay::Provider do
       expect(result.random_code).to match(/\A\d{4}\z/)
       expect(result.invoice_datetime).to be_a(Time)
       expect(result.status).to eq(Einvoice::InvoiceStatus::ISSUED)
+      expect(result.reference.buyer_name).to be_nil
     end
 
     it "maps a duplicate 自訂編號 to a conflict the caller can act on" do
@@ -85,11 +86,12 @@ RSpec.describe Einvoice::ECPay::Provider do
     end
 
     it "carries a 統一編號 as a B2B invoice" do
-      provider.issue(issue_input(buyer: { ubn: "53538851", name: "測試公司", email: "b@x.com" },
-                                 amount: { sales_amount: 95, tax_amount: 5, total_amount: 100 }))
+      result = provider.issue(issue_input(buyer: { ubn: "53538851", name: "測試公司", email: "b@x.com" },
+                                          amount: { sales_amount: 95, tax_amount: 5, total_amount: 100 }))
 
       expect(ecpay.payload).to include("CustomerIdentifier" => "53538851",
                                        "CustomerName" => "測試公司")
+      expect(result.reference).to have_attributes(buyer_ubn: "53538851", buyer_name: "測試公司")
     end
 
     it "refuses a foreign-currency sale instead of filing it as TWD" do
