@@ -279,4 +279,70 @@ RSpec.describe Einvoice::Amego::Provider, "adapter details" do
       }
     expect(provider.validate_carrier({ type: "MOBILE_BARCODE", code: FakeAmego::UNREGISTERED })).to be(false)
   end
+
+  describe "mode: and #server_time" do
+    it "forwards mode: to the client and delegates server_time" do
+      expect { described_class.new(ban: "53538851", app_key: "prod-key") }
+        .to raise_error(Einvoice::ValidationError, /TEST mode/)
+      expect { described_class.new(**Einvoice::Amego::SANDBOX, mode: Einvoice::ProviderMode::PRODUCTION) }
+        .to raise_error(Einvoice::ValidationError, /PRODUCTION mode/)
+
+      prod = described_class.new(ban: "53538851", app_key: "prod-key", mode: Einvoice::ProviderMode::PRODUCTION)
+      expect(prod.client.mode).to eq(Einvoice::ProviderMode::PRODUCTION)
+
+      time = provider.server_time
+      expect(time).to be_a(Time)
+      expect(time.utc_offset).to eq(8 * 3600)
+    end
+  end
+
+  describe "#remaining_numbers" do
+    it "sums active auto-assigned leaves for the period and default TrackApiCode" do
+      expect(provider.remaining_numbers(date: Date.new(2026, 12, 11))).to eq(110)
+      expect(amego.path).to eq("/json/track_all")
+      expect(amego.data).to eq("Year" => 2026, "Period" => 5)
+    end
+
+    it "filters by track_api_code and maps each bimonthly period (0..5)" do
+      expect(provider.remaining_numbers(date: Date.new(2026, 1, 15), track_api_code: "WYI")).to eq(40)
+      expect(amego.data).to eq("Year" => 2026, "Period" => 0)
+    end
+
+    it "raises ProviderError when Amego returns an invalid range or position" do
+      stub_request(:post, "#{FakeAmego::BASE_URL}/json/track_all").to_return(
+        body: JSON.generate("code" => 0, "msg" => "",
+                            "data" => [{ "layer" => 3, "category" => 1, "status" => 1, "TrackApiCode" => "",
+                                         "start" => "00000100", "end" => "00000010", "now" => "" }])
+      )
+      expect { provider.remaining_numbers }.to raise_error(Einvoice::ProviderError, /invalid track range/)
+
+      stub_request(:post, "#{FakeAmego::BASE_URL}/json/track_all").to_return(
+        body: JSON.generate("code" => 0, "msg" => "",
+                            "data" => [{ "layer" => 3, "category" => 1, "status" => 1, "TrackApiCode" => "",
+                                         "start" => "00000000", "end" => "00000099", "now" => "bad" }])
+      )
+      expect { provider.remaining_numbers }.to raise_error(Einvoice::ProviderError, /invalid track position/)
+
+      # Below start - 1, or past end.
+      %w[00000098 00000200].each do |now|
+        stub_request(:post, "#{FakeAmego::BASE_URL}/json/track_all").to_return(
+          body: JSON.generate("code" => 0, "msg" => "",
+                              "data" => [{ "layer" => 3, "category" => 1, "status" => 1, "TrackApiCode" => "",
+                                           "start" => "00000100", "end" => "00000199", "now" => now }])
+        )
+        expect { provider.remaining_numbers }.to raise_error(Einvoice::ProviderError, /invalid track position/)
+      end
+    end
+
+    it "accepts a position from start - 1 (none issued) to end (all issued)" do
+      { "00000099" => 100, "00000150" => 49, "00000199" => 0 }.each do |now, remaining|
+        stub_request(:post, "#{FakeAmego::BASE_URL}/json/track_all").to_return(
+          body: JSON.generate("code" => 0, "msg" => "",
+                              "data" => [{ "layer" => 3, "category" => 1, "status" => 1, "TrackApiCode" => "",
+                                           "start" => "00000100", "end" => "00000199", "now" => now }])
+        )
+        expect(provider.remaining_numbers).to eq(remaining)
+      end
+    end
+  end
 end

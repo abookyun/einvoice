@@ -53,7 +53,7 @@ Some APIs take an array in `data`, for example `f0501`, `g0401` and `g0501`. Oth
 
 There is no encryption. The `sign` only proves that the caller knows the App Key.
 
-**Limits of the API.** The payload is plain JSON, so only TLS protects the buyer's data. The `sign` is MD5, and the response has no signature at all. Test and production share one host, and only the credentials pick the account. An app that ships the shared test account by mistake issues test invoices, with no error.
+**Limits of the API.** The payload is plain JSON, so only TLS protects the buyer's data. The `sign` is MD5, and the response has no signature at all. Test and production share one host, and only the credentials pick the account. An app that ships the shared test account by mistake issues test invoices, with no error. The adapter's `mode:` guards against this (4.1).
 
 ### 2.3 Response
 
@@ -150,9 +150,9 @@ Other endpoints. An adapter can reach them through a `raw` method:
 | `/json/lottery_status`, `/json/lottery_type` | Winning invoices for a period, prize codes |
 | `/json/barcode` | Is a mobile barcode registered |
 | `/json/ban_query` | Company name for a 統一編號 |
-| `/json/track_all`, `/json/track_get`, `/json/track_status` | Tracks: list, take a range (API 配號 only), status |
+| `/json/track_all`, `/json/track_get`, `/json/track_status` | Tracks: list, take a range (API 配號 only), status. See below |
 | `/json/f0401_custom` | Issue with the seller's own number, date, time and random code |
-| `/json/time` | Server time |
+| `/json/time` | Server time. A `GET` with no `sign` and no `code` in the response `[live]` |
 
 There are two ways to number invoices `[info 70]`:
 
@@ -160,6 +160,18 @@ There are two ways to number invoices `[info 70]`:
 - **API 配號**: the seller takes a range with `track_get`, and sends its own number, date, time and random code with `f0401_custom`. This suits a POS that prints offline.
 
 A track is set to one mode in the back office (發票作業 > 發票字軌列表). An adapter for the unified API uses 自動配號.
+
+`track_all` takes `Year` (Gregorian) and `Period` (`0` to `5`, one for every two months). It returns a tree of three layers `[live]`. Each leaf in the third layer is a track, with these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `category` | `1` 自動配號, `2` API 配號 |
+| `status` | `1` in use |
+| `TrackApiCode` | The track code. `f0401` can pick a track by it (5.1) |
+| `start`, `end` | The first and last number of the track |
+| `now` | The last number issued. Empty when none is issued yet |
+
+`track_status` returns only API 配號 tracks.
 
 `invoice_modify` changes an invoice that `f0401` issued. It works only within 180 days, after the upload, and not for a printed B2C invoice, a special tax invoice, or an invoice with an allowance `[info 71: codes 43 to 50]`. The docs do not say which MIG message it sends.
 
@@ -178,6 +190,27 @@ A track is set to one mode in the back office (發票作業 > 發票字軌列表
 Each call sends one entry, also to the array endpoints (2.3).
 
 **Allowance data from a query.** `g0401` needs the original invoice date and its buyer (`BuyerIdentifier`, `BuyerName`). A reference from `issue` or `query` has the date and `buyer_ubn`, but no buyer name. So the adapter calls `invoice_query` first, and takes the name. It also takes the date and the 統一編號 when the reference has none. When `provider_options` gives `buyer_name`, and the reference has `invoice_datetime`, the adapter skips the query. The query only works within 180 days. After that, the caller must give both. If the query fails, or the invoice it finds has no date, the adapter raises `ProviderError` with `LOOKUP_FAILED` ([the unified model](../README.md#the-unified-model)).
+
+**Constructor settings.** `ban`, `app_key`, `mode`, `base_url`, `timeout` and `clock`. Amego has one host, so `mode` checks the BAN instead of picking a host (2.2):
+
+| `mode` | Accepts | Refuses |
+| --- | --- | --- |
+| `:test` (default) | The shared test BAN, `12345678` | Any other BAN |
+| `:production` | Any other BAN | The shared test BAN |
+
+Both refuse with `ValidationError`. The key is not compared. The BAN picks the account, and only the shared key can sign for `12345678` (2.2). `base_url` does not change the check, so a real BAN behind a proxy still needs `mode: :production`. Take `mode` from where the app runs, not from the BAN, or the check always passes. `Einvoice::Amego.sandbox?(ban:)` gives the same answer without raising, for a settings form.
+
+**Methods outside the unified API.**
+
+| Method | Endpoint | Result |
+| --- | --- | --- |
+| `server_time` | `/json/time` | Amego's clock, as a `Time` in UTC+8 |
+| `remaining_numbers(date:, track_api_code: "")` | `track_all` | The numbers left for the period of `date` |
+| `raw(path, payload)` | Any signed `POST` endpoint (3). Not `/json/time`, which is a `GET` | The parsed response |
+
+- **Clock.** Amego refuses a `time` more than 60 seconds from its clock (code `15`). If the host clock is off, compare it with `server_time`, and pass `clock: -> { Time.now + offset }`.
+- **Remaining numbers.** `remaining_numbers` counts tracks that are 自動配號, in use, and have the given `TrackApiCode` (3). A track with an empty `now` has `end - start + 1` numbers left. Otherwise it has `end - now`. The default `""` counts only tracks without a code. Without a code, `f0401` follows the track order in the back office (5.1), so it may use other tracks. If you issue with `track_api_code`, pass the same code here.
+- **Credential check.** `raw("/json/invoice_status", [{ "InvoiceNumber" => "AA00000000" }])` uses no invoice number. With valid keys, Amego answers code `0`, and an unknown number has `type: "NOT_FOUND"` `[live]`. Bad keys raise `AuthError`, with code `11`, `12`, `13`, `14`, `16`, `19` or `22`. Code `16` is `[live]`.
 
 ### 4.2 Fields
 

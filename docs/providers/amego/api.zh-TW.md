@@ -55,7 +55,7 @@ Amego 會在它那一端對 POST 資料做一次 URL decode。`/json/time` 回�
 
 沒有加密。`sign` 只證明呼叫端知道 App Key。
 
-**API 的限制。** payload 是明文 JSON，所以買方資料只靠 TLS 保護。`sign` 用的是 MD5，回應則完全沒有簽章。測試和正式環境共用同一台主機，只靠帳號區分。如果應用程式不小心用了共用的測試帳號，開出的會是測試發票，而且不會有任何錯誤。
+**API 的限制。** payload 是明文 JSON，所以買方資料只靠 TLS 保護。`sign` 用的是 MD5，回應則完全沒有簽章。測試和正式環境共用同一台主機，只靠帳號區分。如果應用程式不小心用了共用的測試帳號，開出的會是測試發票，而且不會有任何錯誤。adapter 的 `mode:` 可以防止這種情況（4.1）。
 
 ### 2.3 回應
 
@@ -152,9 +152,9 @@ Amego 對實際送出的字串計算簽章。JSON 的排版也是輸入的一部
 | `/json/lottery_status`、`/json/lottery_type` | 某一期的中獎發票、獎項代碼 |
 | `/json/barcode` | 手機條碼是否已登記 |
 | `/json/ban_query` | 統一編號對應的公司名稱 |
-| `/json/track_all`、`/json/track_get`、`/json/track_status` | 字軌：列表、取號（只限 API 配號）、狀態 |
+| `/json/track_all`、`/json/track_get`、`/json/track_status` | 字軌：列表、取號（只限 API 配號）、狀態。見下方 |
 | `/json/f0401_custom` | 用賣方自己的號碼、日期、時間和隨機碼開立 |
-| `/json/time` | 伺服器時間 |
+| `/json/time` | 伺服器時間。用 `GET`，不需要 `sign`，回應也沒有 `code` `[live]` |
 
 發票號碼有兩種配號方式 `[info 70]`：
 
@@ -162,6 +162,18 @@ Amego 對實際送出的字串計算簽章。JSON 的排版也是輸入的一部
 - **API 配號**：賣方先用 `track_get` 取得一段號碼，再用 `f0401_custom` 送出自己的號碼、日期、時間和隨機碼。適合需要離線列印的 POS。
 
 每個字軌在後台設定成其中一種方式（發票作業 > 發票字軌列表）。unified API 的 adapter 使用自動配號。
+
+`track_all` 接受 `Year`（西元年）和 `Period`（`0` 到 `5`，每兩個月一期），回傳三層的樹狀資料 `[live]`。第三層的每個節點是一個字軌，欄位如下：
+
+| 欄位 | 意義 |
+| --- | --- |
+| `category` | `1` 自動配號，`2` API 配號 |
+| `status` | `1` 使用中 |
+| `TrackApiCode` | 字軌代碼。`f0401` 可以用它指定字軌（5.1） |
+| `start`、`end` | 字軌的第一個和最後一個號碼 |
+| `now` | 最後開出的號碼。還沒開過時是空的 |
+
+`track_status` 只回傳 API 配號的字軌。
 
 `invoice_modify` 用來修改 `f0401` 開立的發票。只能在 180 天內、上傳之後使用，而且不適用於已列印的 B2C 發票、特種稅額發票，以及有折讓的發票 `[info 71: codes 43 to 50]`。文件沒有說明它送出的是哪一種 MIG 訊息。
 
@@ -180,6 +192,27 @@ Amego 對實際送出的字串計算簽章。JSON 的排版也是輸入的一部
 每次呼叫只送一筆資料，接受陣列的 endpoint 也一樣（2.3）。
 
 **折讓資料從查詢取得。** `g0401` 需要原發票的日期和買方（`BuyerIdentifier`、`BuyerName`）。`issue` 或 `query` 回傳的 reference 有日期和 `buyer_ubn`，但沒有買方名稱。所以 adapter 會先呼叫 `invoice_query`，取得名稱。reference 沒有日期或統一編號時，也一起取得。如果 `provider_options` 給了 `buyer_name`，而且 reference 有 `invoice_datetime`，adapter 就不查詢。查詢只能查 180 天內的發票。超過之後，呼叫端必須兩者都提供。查詢失敗，或查到的發票沒有日期時，adapter 丟出帶有 `LOOKUP_FAILED` 的 `ProviderError`（[unified model](../README.zh-TW.md#unified-model)）。
+
+**建構參數。** `ban`、`app_key`、`mode`、`base_url`、`timeout` 和 `clock`。Amego 只有一台主機，所以 `mode` 不選主機，而是檢查 BAN（2.2）：
+
+| `mode` | 接受 | 拒絕 |
+| --- | --- | --- |
+| `:test`（預設） | 共用的測試 BAN `12345678` | 其他 BAN |
+| `:production` | 其他 BAN | 共用的測試 BAN |
+
+兩者都以 `ValidationError` 拒絕。key 不做比對：BAN 決定帳號，而只有共用 key 能替 `12345678` 簽章（2.2）。`base_url` 不影響這個檢查，所以真的 BAN 經過 proxy 時，仍然要傳 `mode: :production`。`mode` 要依應用程式的執行環境決定，不要從 BAN 推導，否則這個檢查永遠會通過。`Einvoice::Amego.sandbox?(ban:)` 做同樣的判斷，但不會 raise，適合設定表單。
+
+**unified API 以外的方法。**
+
+| 方法 | Endpoint | 結果 |
+| --- | --- | --- |
+| `server_time` | `/json/time` | Amego 的時間，UTC+8 的 `Time` |
+| `remaining_numbers(date:, track_api_code: "")` | `track_all` | `date` 所在那一期剩下的號碼數 |
+| `raw(path, payload)` | 任何需要簽章的 `POST` endpoint（3）。`/json/time` 是 `GET`，不能用 | 解析後的回應 |
+
+- **時間。** `time` 和 Amego 的時間相差超過 60 秒時，Amego 會拒絕（code `15`）。主機時間不準時，用 `server_time` 比對，再傳入 `clock: -> { Time.now + offset }`。
+- **剩下的號碼。** `remaining_numbers` 只計算自動配號、使用中、`TrackApiCode` 相符的字軌（3）。`now` 是空的字軌剩 `end - start + 1` 個號碼，否則剩 `end - now` 個。預設的 `""` 只計算沒有代碼的字軌。`f0401` 不帶代碼時，依後台的字軌順序（5.1），所以可能用到其他字軌。開立時有傳 `track_api_code` 的話，這裡也要傳同一個代碼。
+- **檢查帳號。** `raw("/json/invoice_status", [{ "InvoiceNumber" => "AA00000000" }])` 不會用掉發票號碼。key 正確時，Amego 回傳 code `0`，查不到的號碼 `type` 是 `"NOT_FOUND"` `[live]`。key 錯誤時丟出 `AuthError`，code 是 `11`、`12`、`13`、`14`、`16`、`19` 或 `22`。code `16` 是 `[live]`。
 
 ### 4.2 欄位
 

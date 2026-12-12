@@ -40,15 +40,37 @@ module Einvoice
 
       attr_reader :capabilities, :client
 
-      def initialize(ban:, app_key:, base_url: Client::BASE_URL, timeout: 30, clock: -> { Time.now })
+      def initialize(ban:, app_key:, mode: ProviderMode::TEST, base_url: nil, timeout: 30, clock: -> { Time.now })
         super()
-        @client = Client.new(ban: ban, app_key: app_key, base_url: base_url, timeout: timeout, clock: clock)
+        @client = Client.new(ban: ban, app_key: app_key, mode: mode, base_url: base_url, timeout: timeout,
+                             clock: clock)
         @clock = clock
         @capabilities = CAPABILITIES
       end
 
       def name
         Client::PROVIDER
+      end
+
+      # Fetch Amego's server clock as a Taipei (+08:00) {Time}.
+      def server_time
+        @client.server_time
+      end
+
+      # Remaining auto-assigned (自動配號) invoice numbers for +date+'s
+      # bimonthly period. Counts active (+status: 1+) +category: 1+ leaves in
+      # +/json/track_all+ matching +track_api_code+ (default +""+, the empty-code
+      # pool; pass your issue +track_api_code+ when using coded tracks).
+      def remaining_numbers(date: Taipei.date(@clock.call), track_api_code: "")
+        target_date = Taipei.date(date, field: "date", provider: name)
+        period = (target_date.month - 1) / 2
+        result = @client.request("/json/track_all", { "Year" => target_date.year, "Period" => period })
+        pool = track_api_code.to_s
+        track_leaves(result["data"]).sum do |leaf|
+          next 0 unless leaf["category"].to_i == 1 && leaf["status"].to_i == 1 && leaf["TrackApiCode"].to_s == pool
+
+          leaf_remaining(leaf)
+        end
       end
 
       # Call any Amego path with an optional raw payload, for example
@@ -267,6 +289,33 @@ module Einvoice
 
         hour, minute, second = time.to_s.split(":").map(&:to_i)
         Time.new(*match.captures.map(&:to_i), hour.to_i, minute.to_i, second.to_i, "+08:00")
+      end
+
+      def track_leaves(nodes)
+        Array(nodes).flat_map do |node|
+          next [] unless node.is_a?(Hash)
+
+          node["layer"].to_i == 3 ? [node] : track_leaves(node["data"])
+        end
+      end
+
+      def leaf_remaining(leaf)
+        start_num = Integer(leaf["start"].to_s, 10, exception: false)
+        end_num = Integer(leaf["end"].to_s, 10, exception: false)
+        if start_num.nil? || end_num.nil? || end_num < start_num
+          raise ProviderError.new("Amego returned an invalid track range", provider: name, raw: leaf)
+        end
+
+        now_str = leaf["now"].to_s
+        return end_num - start_num + 1 if now_str.empty?
+
+        # +now+ is the last number issued, so start - 1 (none yet) to end.
+        now_num = Integer(now_str, 10, exception: false)
+        if now_num.nil? || now_num < start_num - 1 || now_num > end_num
+          raise ProviderError.new("Amego returned an invalid track position", provider: name, raw: leaf)
+        end
+
+        end_num - now_num
       end
     end
   end

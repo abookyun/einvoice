@@ -19,24 +19,45 @@ module Einvoice
       # One host for test and production. The credentials pick the environment.
       BASE_URL = "https://invoice-api.amego.tw"
 
-      attr_reader :base_url, :timeout
+      attr_reader :mode, :base_url, :timeout
 
-      def initialize(ban:, app_key:, base_url: BASE_URL, timeout: 30, clock: -> { Time.now })
+      def initialize(ban:, app_key:, mode: ProviderMode::TEST, base_url: nil, timeout: 30, clock: -> { Time.now })
         if ban.to_s.empty? || app_key.to_s.empty?
           raise ValidationError.new("Amego ban and app_key are required", provider: PROVIDER)
         end
 
         @ban = ban.to_s
         @app_key = app_key.to_s
-        @base_url = Redaction.base_url!(base_url, provider: PROVIDER)
+        @mode = mode
+        check_mode!(mode)
+        @base_url = Redaction.base_url!(base_url || BASE_URL, provider: PROVIDER)
         @timeout = timeout
         @clock = clock
       end
 
       def inspect
-        "#<#{self.class.name} ban=#{@ban.inspect} base_url=#{@base_url.inspect} app_key=#{Redaction::FILTERED}>"
+        "#<#{self.class.name} ban=#{@ban.inspect} mode=#{@mode.inspect} " \
+          "base_url=#{@base_url.inspect} app_key=#{Redaction::FILTERED}>"
       end
       alias to_s inspect
+
+      # Fetch Amego's server clock via +GET /json/time+ (unsigned, no +code+
+      # envelope) and return it as a {Time} in Taipei (+08:00).
+      def server_time
+        build_get = lambda do |uri|
+          Net::HTTP::Get.new(uri.request_uri).tap { |get| get["Accept"] = "application/json" }
+        end
+        perform_request("/json/time", build_get) do |response|
+          body = parse_json(response)
+          seconds = body.is_a?(Hash) && Integer(body["timestamp"].to_s, 10, exception: false)
+          unless seconds
+            raise_for_status!(response)
+            raise ProviderError.new("Amego returned an unexpected time response", provider: PROVIDER, raw: body)
+          end
+
+          Time.at(seconds).getlocal(Taipei::OFFSET)
+        end
+      end
 
       # POST +payload+ to +path+ (for example +"/json/f0401"+) and return the
       # parsed response body, with +code+ 0. Any other +code+ raises.
@@ -61,20 +82,47 @@ module Einvoice
 
       private
 
+      # Amego has one host, so +mode+ checks the BAN instead of picking a host.
+      # +base_url+ plays no part: a proxy or another name can still reach
+      # Amego, so a custom host does not prove that the call is a test.
+      def check_mode!(mode)
+        test_account = Amego.sandbox?(ban: @ban)
+        case mode
+        when ProviderMode::TEST
+          return if test_account
+
+          raise ValidationError.new("Amego TEST mode takes only the shared test account. " \
+                                    "Pass mode: :production for real keys.", provider: PROVIDER)
+        when ProviderMode::PRODUCTION
+          return unless test_account
+
+          raise ValidationError.new("Amego PRODUCTION mode refuses the shared test account.", provider: PROVIDER)
+        else
+          raise ValidationError.new("Unknown Amego mode: #{mode.inspect}", provider: PROVIDER)
+        end
+      end
+
       def send_request(path, form)
+        build_post = lambda do |uri|
+          post = Net::HTTP::Post.new(uri.request_uri)
+          post["Content-Type"] = "application/x-www-form-urlencoded"
+          post["Accept"] = "application/json"
+          post.body = self.class.encode_form(form)
+          post
+        end
+        perform_request(path, build_post) { |response| parse(response) }
+      end
+
+      def perform_request(path, build_request)
         uri = URI("#{@base_url}#{path}")
         http = Net::HTTP.new(uri.host, uri.port)
         http.use_ssl = uri.scheme == "https"
         http.open_timeout = @timeout
         http.read_timeout = @timeout
 
-        post = Net::HTTP::Post.new(uri.request_uri)
-        post["Content-Type"] = "application/x-www-form-urlencoded"
-        post["Accept"] = "application/json"
-        post.body = self.class.encode_form(form)
         response = nil
-        http.request(post) { |res| (response = res).read_body }
-        parse(response)
+        http.request(build_request.call(uri)) { |res| (response = res).read_body }
+        yield(response)
       rescue *Error::NETWORK_ERRORS => e
         raise NetworkError.for_failure(e, provider: PROVIDER, name: "Amego", response: response)
       end
@@ -84,11 +132,15 @@ module Einvoice
       # HTTP 429 and 5xx are a NetworkError, so the caller can retry
       # (docs/providers/README.md, "The unified model").
       def parse(response)
-        body = JSON.parse(response.body.to_s)
+        body = parse_json(response)
         return body if body.is_a?(Hash) && body.key?("code")
 
         raise_for_status!(response)
         body
+      end
+
+      def parse_json(response)
+        JSON.parse(response.body.to_s)
       rescue JSON::ParserError => e
         raise_for_status!(response)
         raise ProviderError.new("Amego returned a non-JSON response (HTTP #{response.code})",

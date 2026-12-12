@@ -23,5 +23,14 @@ module Einvoice
       ban: "12345678",
       app_key: "sHeq7t8G1wiQvhAuIM27"
     }.freeze
+
+    # True when +ban+ is the BAN of Amego's published shared test account
+    # ({SANDBOX}). The BAN picks the account, and only the shared key can sign
+    # for it, so the key is not compared. 12345678 fails the 統一編號 check
+    # digit, so no real seller has it. Amego has one host for test and
+    # production, so a settings form can call this to reject the test account.
+    def self.sandbox?(ban:)
+      ban.to_s == SANDBOX[:ban]
+    end
   end
 end

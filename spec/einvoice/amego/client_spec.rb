@@ -15,7 +15,7 @@ RSpec.describe Einvoice::Amego::Client do
     let(:success_body) { JSON.generate("code" => 0, "msg" => "") }
 
     def send_request = client.request("/json/f0401", {})
-    def build_client(base_url:) = described_class.new(ban: "1", app_key: "k", base_url: base_url)
+    def build_client(base_url:) = described_class.new(ban: "12345678", app_key: "k", base_url: base_url)
   end
 
   def respond_with(body, status = 200)
@@ -37,7 +37,13 @@ RSpec.describe Einvoice::Amego::Client do
   end
 
   it "defaults to Amego's one host" do
-    expect(described_class.new(ban: "1", app_key: "k").base_url).to eq("https://invoice-api.amego.tw")
+    sandbox = described_class.new(**Einvoice::Amego::SANDBOX)
+    expect(sandbox.base_url).to eq("https://invoice-api.amego.tw")
+    expect(sandbox.mode).to eq(Einvoice::ProviderMode::TEST)
+
+    prod = described_class.new(ban: "53538851", app_key: "prod-key", mode: Einvoice::ProviderMode::PRODUCTION)
+    expect(prod.base_url).to eq("https://invoice-api.amego.tw")
+    expect(prod.mode).to eq(Einvoice::ProviderMode::PRODUCTION)
   end
 
   describe "#request" do
@@ -119,6 +125,74 @@ RSpec.describe Einvoice::Amego::Client do
   describe ".encode_form" do
     it "writes a space as %20, which both of PHP's decoders read as a space" do
       expect(described_class.encode_form("data" => "a b+c")).to eq("data=a%20b%2Bc")
+    end
+  end
+
+  describe "Einvoice::Amego.sandbox? and mode:" do
+    it "identifies the shared test account by its BAN alone" do
+      expect(Einvoice::Amego.sandbox?(ban: Einvoice::Amego::SANDBOX[:ban])).to be(true)
+      expect(Einvoice::Amego.sandbox?(ban: "53538851")).to be(false)
+      expect(Einvoice::Amego.sandbox?(ban: nil)).to be(false)
+    end
+
+    it "checks the BAN whatever the key" do
+      expect(described_class.new(ban: Einvoice::Amego::SANDBOX[:ban], app_key: "other-key").mode)
+        .to eq(Einvoice::ProviderMode::TEST)
+      expect(described_class.new(ban: "53538851", app_key: Einvoice::Amego::SANDBOX[:app_key], mode: :production).mode)
+        .to eq(Einvoice::ProviderMode::PRODUCTION)
+    end
+
+    it "checks the BAN whatever the base_url" do
+      [nil, "https://invoice-api.amego.tw", "https://amego.test"].each do |base_url|
+        expect { described_class.new(ban: "53538851", app_key: "prod-key", base_url: base_url) }
+          .to raise_error(Einvoice::ValidationError, /TEST mode takes only the shared test account/)
+        expect { described_class.new(**Einvoice::Amego::SANDBOX, mode: :production, base_url: base_url) }
+          .to raise_error(Einvoice::ValidationError, /PRODUCTION mode refuses the shared test account/)
+      end
+    end
+
+    it "validates mode against the shared test account" do
+
+      expect { described_class.new(**Einvoice::Amego::SANDBOX, mode: Einvoice::ProviderMode::PRODUCTION) }
+        .to raise_error(Einvoice::ValidationError, /PRODUCTION mode refuses the shared test account/)
+      expect { described_class.new(**Einvoice::Amego::SANDBOX, mode: :production, base_url: "https://amego.test") }
+        .to raise_error(Einvoice::ValidationError, /PRODUCTION mode refuses the shared test account/)
+
+      expect { described_class.new(**Einvoice::Amego::SANDBOX, mode: :staging) }
+        .to raise_error(Einvoice::ValidationError, /Unknown Amego mode/)
+    end
+  end
+
+  describe "#server_time" do
+    it "fetches GET /json/time without signing and returns a Time in Taipei (+08:00)" do
+      stub_request(:get, "https://amego.test/json/time")
+        .to_return(status: 200, headers: { "Content-Type" => "application/json" },
+                   body: JSON.generate("timestamp" => 1_796_933_797, "text" => "2026/12/11 04:16:37"))
+
+      time = client.server_time
+      expect(time).to eq(Time.at(1_796_933_797))
+      expect(time.utc_offset).to eq(8 * 3600)
+    end
+
+    it "raises NetworkError on HTTP 5xx, HTTP 429, or connection failure" do
+      stub_request(:get, "https://amego.test/json/time").to_return(status: 503, body: "<html>unavailable</html>")
+      expect { client.server_time }.to raise_error(Einvoice::NetworkError)
+
+      stub_request(:get, "https://amego.test/json/time").to_return(status: 429, body: JSON.generate("error" => "slow"))
+      expect { client.server_time }.to raise_error(Einvoice::NetworkError) { |error|
+        expect(error.reason).to eq(Einvoice::Reason::RATE_LIMITED)
+      }
+
+      stub_request(:get, "https://amego.test/json/time").to_timeout
+      expect { client.server_time }.to raise_error(Einvoice::NetworkError)
+    end
+
+    it "raises ProviderError on unexpected JSON or missing timestamp" do
+      stub_request(:get, "https://amego.test/json/time").to_return(status: 200, body: "not-json")
+      expect { client.server_time }.to raise_error(Einvoice::ProviderError, /non-JSON/)
+
+      stub_request(:get, "https://amego.test/json/time").to_return(status: 200, body: JSON.generate("ok" => true))
+      expect { client.server_time }.to raise_error(Einvoice::ProviderError, /unexpected time/)
     end
   end
 end

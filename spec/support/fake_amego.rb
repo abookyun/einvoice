@@ -27,6 +27,23 @@ class FakeAmego
   end
 
   def install!
+    WebMock.stub_request(:get, "#{BASE_URL}/json/time").to_return do
+      now = Time.now.getlocal("+08:00")
+      {
+        status: 200,
+        headers: { "Content-Type" => "application/json" },
+        body: JSON.generate(
+          "timestamp" => now.to_i,
+          "text" => now.strftime("%Y/%m/%d %H:%M:%S"),
+          "year" => now.year,
+          "month" => now.month,
+          "day" => now.day,
+          "hour" => now.hour,
+          "minute" => now.min,
+          "second" => now.sec
+        )
+      }
+    end
     WebMock.stub_request(:post, %r{\A#{Regexp.escape(BASE_URL)}/json/}).to_return { |request| handle(request) }
     self
   end
@@ -75,6 +92,7 @@ class FakeAmego
     when "/json/invoice_query" then query(data)
     when "/json/barcode" then barcode(data)
     when "/json/lottery_type" then reply(code: 0, msg: "", data: [{ "type" => 11, "name" => "特別獎(1,000萬)" }])
+    when "/json/track_all" then track_all
     else reply(code: 99, msg: "unknown path #{path}")
     end
   end
@@ -173,6 +191,35 @@ class FakeAmego
     return reply(code: 9_000_113, msg: "手機條碼不存在") if code == UNREGISTERED
 
     reply(code: 0, msg: "")
+  end
+
+  # --- track_all ---------------------------------------------------------------
+
+  def track_all
+    reply(
+      code: 0,
+      msg: "",
+      data: [
+        track_layer("AE", "30000000", "30000099", "30000089", category: 1, status: 1, api_code: ""),
+        track_layer("AF", "00000000", "00000099", "", category: 1, status: 1, api_code: ""),
+        track_layer("BV", "88850000", "88850049", "88850009", category: 1, status: 1, api_code: "WYI"),
+        track_layer("AD", "30000000", "30000099", "30000099", category: 1, status: 9, api_code: ""),
+        track_layer("EA", "00000000", "00000099", "", category: 2, status: 1, api_code: "")
+      ]
+    )
+  end
+
+  def track_layer(code, start_num, end_num, now_num, category:, status:, api_code:)
+    leaf = {
+      "layer" => 3, "category" => category, "code" => code, "start" => start_num, "end" => end_num,
+      "now" => now_num, "total_booklet" => 1, "remark" => "", "TrackApiCode" => api_code,
+      "source" => 2, "status" => status
+    }
+    {
+      "layer" => 1, "code" => code, "start" => start_num, "end" => end_num, "total_booklet" => 1,
+      "data" => [{ "layer" => 2, "code" => code, "start" => start_num, "end" => end_num,
+                   "total_booklet" => 1, "data" => [leaf] }]
+    }
   end
 
   # --- invoice_query -----------------------------------------------------------
