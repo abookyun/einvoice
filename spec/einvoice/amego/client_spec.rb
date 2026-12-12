@@ -15,7 +15,7 @@ RSpec.describe Einvoice::Amego::Client do
     let(:success_body) { JSON.generate("code" => 0, "msg" => "") }
 
     def send_request = client.request("/json/f0401", {})
-    def build_client(base_url:) = described_class.new(ban: "1", app_key: "k", base_url: base_url)
+    def build_client(base_url:) = described_class.new(ban: "12345678", app_key: "k", base_url: base_url)
   end
 
   def respond_with(body, status = 200)
@@ -129,18 +129,29 @@ RSpec.describe Einvoice::Amego::Client do
   end
 
   describe "Einvoice::Amego.sandbox? and mode:" do
-    it "identifies the published shared test credentials" do
-      expect(Einvoice::Amego.sandbox?(**Einvoice::Amego::SANDBOX)).to be(true)
-      expect(Einvoice::Amego.sandbox?(ban: "12345678")).to be(true)
-      expect(Einvoice::Amego.sandbox?(ban: "53538851", app_key: Einvoice::Amego::SANDBOX[:app_key])).to be(true)
-      expect(Einvoice::Amego.sandbox?(ban: "53538851", app_key: "prod-key")).to be(false)
+    it "identifies the shared test account by its BAN alone" do
+      expect(Einvoice::Amego.sandbox?(ban: Einvoice::Amego::SANDBOX[:ban])).to be(true)
+      expect(Einvoice::Amego.sandbox?(ban: "53538851")).to be(false)
+      expect(Einvoice::Amego.sandbox?(ban: nil)).to be(false)
     end
 
-    it "validates mode against the shared test account and allows a custom host in TEST mode" do
-      expect { described_class.new(ban: "53538851", app_key: "prod-key") }
-        .to raise_error(Einvoice::ValidationError, /TEST mode takes only the shared test account/)
-      expect(described_class.new(ban: "53538851", app_key: "prod-key", base_url: "https://amego.test").mode)
+    it "checks the BAN whatever the key" do
+      expect(described_class.new(ban: Einvoice::Amego::SANDBOX[:ban], app_key: "other-key").mode)
         .to eq(Einvoice::ProviderMode::TEST)
+      expect(described_class.new(ban: "53538851", app_key: Einvoice::Amego::SANDBOX[:app_key], mode: :production).mode)
+        .to eq(Einvoice::ProviderMode::PRODUCTION)
+    end
+
+    it "checks the BAN whatever the base_url" do
+      [nil, "https://invoice-api.amego.tw", "https://amego.test"].each do |base_url|
+        expect { described_class.new(ban: "53538851", app_key: "prod-key", base_url: base_url) }
+          .to raise_error(Einvoice::ValidationError, /TEST mode takes only the shared test account/)
+        expect { described_class.new(**Einvoice::Amego::SANDBOX, mode: :production, base_url: base_url) }
+          .to raise_error(Einvoice::ValidationError, /PRODUCTION mode refuses the shared test account/)
+      end
+    end
+
+    it "validates mode against the shared test account" do
 
       expect { described_class.new(**Einvoice::Amego::SANDBOX, mode: Einvoice::ProviderMode::PRODUCTION) }
         .to raise_error(Einvoice::ValidationError, /PRODUCTION mode refuses the shared test account/)

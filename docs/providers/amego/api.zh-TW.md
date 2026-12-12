@@ -55,7 +55,7 @@ Amego 會在它那一端對 POST 資料做一次 URL decode。`/json/time` 回�
 
 沒有加密。`sign` 只證明呼叫端知道 App Key。
 
-**API 的限制。** payload 是明文 JSON，所以買方資料只靠 TLS 保護。`sign` 用的是 MD5，回應則完全沒有簽章。測試和正式環境共用同一台主機，只靠帳號區分。如果應用程式不小心用了共用的測試帳號，開出的會是測試發票，而且不會有任何錯誤。正式環境建立 `Provider` / `Client` 時請傳入 `mode: :production`，儲存設定時也可用 `Einvoice::Amego.sandbox?(ban:, app_key:)` 檢查。
+**API 的限制。** payload 是明文 JSON，所以買方資料只靠 TLS 保護。`sign` 用的是 MD5，回應則完全沒有簽章。測試和正式環境共用同一台主機，只靠帳號區分。如果應用程式不小心用了共用的測試帳號，開出的會是測試發票，而且不會有任何錯誤。正式環境建立 `Provider` / `Client` 時請傳入 `mode: :production`，儲存設定時也可用 `Einvoice::Amego.sandbox?(ban:)` 檢查。
 
 ### 2.3 回應
 

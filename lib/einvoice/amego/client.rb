@@ -29,7 +29,7 @@ module Einvoice
         @ban = ban.to_s
         @app_key = app_key.to_s
         @mode = mode
-        check_mode!(mode, custom_host: !base_url.nil?)
+        check_mode!(mode)
         @base_url = Redaction.base_url!(base_url || BASE_URL, provider: PROVIDER)
         @timeout = timeout
         @clock = clock
@@ -82,11 +82,14 @@ module Einvoice
 
       private
 
-      def check_mode!(mode, custom_host:)
-        test_account = Amego.sandbox?(ban: @ban, app_key: @app_key)
+      # Amego has one host, so +mode+ checks the BAN instead of picking a host.
+      # +base_url+ plays no part: a proxy or another name can still reach
+      # Amego, so a custom host does not prove that the call is a test.
+      def check_mode!(mode)
+        test_account = Amego.sandbox?(ban: @ban)
         case mode
         when ProviderMode::TEST
-          return if test_account || custom_host
+          return if test_account
 
           raise ValidationError.new("Amego TEST mode takes only the shared test account. " \
                                     "Pass mode: :production for real keys.", provider: PROVIDER)

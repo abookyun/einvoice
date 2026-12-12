@@ -53,7 +53,7 @@ Some APIs take an array in `data`, for example `f0501`, `g0401` and `g0501`. Oth
 
 There is no encryption. The `sign` only proves that the caller knows the App Key.
 
-**Limits of the API.** The payload is plain JSON, so only TLS protects the buyer's data. The `sign` is MD5, and the response has no signature at all. Test and production share one host, and only the credentials pick the account. An app that ships the shared test account by mistake issues test invoices, with no error. Pass `mode: :production` when initializing `Provider` / `Client` with real keys, and call `Einvoice::Amego.sandbox?(ban:, app_key:)` when saving settings.
+**Limits of the API.** The payload is plain JSON, so only TLS protects the buyer's data. The `sign` is MD5, and the response has no signature at all. Test and production share one host, and only the credentials pick the account. An app that ships the shared test account by mistake issues test invoices, with no error. Pass `mode: :production` when initializing `Provider` / `Client` with real keys, and call `Einvoice::Amego.sandbox?(ban:)` when saving settings.
 
 ### 2.3 Response
 

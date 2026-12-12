@@ -246,7 +246,7 @@ To try it without an account, use Amego's published test account. Every develope
 provider = Einvoice::Amego::Provider.new(**Einvoice::Amego::SANDBOX)
 ```
 
-Amego has one host for test and production. The account decides which one you use, so `mode:` checks the credentials instead: `:test` (default) accepts only the shared test account, and `:production` refuses it. Check user-entered keys in a settings form with `Einvoice::Amego.sandbox?(ban:, app_key:)`.
+Amego has one host for test and production. The account decides which one you use, so `mode:` checks the BAN instead: `:test` (default) accepts only the shared test account, and `:production` refuses it. `base_url:` does not change this, so a proxy needs `mode: :production` too. Take `mode:` from where the app runs, not from the BAN, or the check always passes. Check a BAN in a settings form with `Einvoice::Amego.sandbox?(ban:)`.
 
 - **Amego picks the invoice number** (自動配號). Check remaining numbers for the current period with `provider.remaining_numbers`.
 - **Clock skew.** Amego rejects timestamps more than 60 seconds from its clock. Fetch it with `provider.server_time`.

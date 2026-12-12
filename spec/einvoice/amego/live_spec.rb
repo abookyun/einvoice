@@ -22,7 +22,10 @@ RSpec.describe "Amego live API", :live do
   let(:provider) do
     ban = ENV.fetch("AMEGO_BAN", Einvoice::Amego::SANDBOX[:ban])
     app_key = ENV.fetch("AMEGO_APP_KEY", Einvoice::Amego::SANDBOX[:app_key])
-    mode = Einvoice::Amego.sandbox?(ban: ban, app_key: app_key) ? Einvoice::ProviderMode::TEST : Einvoice::ProviderMode::PRODUCTION
+    # This spec picks mode from the BAN, so that AMEGO_BAN can point it at
+    # another account. An app must not: its mode comes from where it runs, or
+    # the check always passes.
+    mode = Einvoice::Amego.sandbox?(ban: ban) ? Einvoice::ProviderMode::TEST : Einvoice::ProviderMode::PRODUCTION
     Einvoice::Amego::Provider.new(ban: ban, app_key: app_key, mode: mode)
   end
 
