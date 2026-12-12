@@ -248,7 +248,7 @@ provider = Einvoice::Amego::Provider.new(
 provider = Einvoice::Amego::Provider.new(**Einvoice::Amego::SANDBOX)
 ```
 
-Amego 的測試和正式環境用同一個主機，由帳號決定是哪一個環境，所以 `mode:` 改為檢查 BAN：`:test`（預設）只接受共用的測試帳號，`:production` 會拒絕它。`base_url:` 不影響這個檢查，所以經過 proxy 時也要傳 `mode: :production`。`mode:` 要依應用程式的執行環境決定，不要從 BAN 推導，否則這個檢查永遠會通過。設定表單可用 `Einvoice::Amego.sandbox?(ban:)` 檢查使用者輸入的 BAN。
+Amego 的測試和正式環境用同一個主機，由帳號決定是哪一個環境，所以 `mode:` 改為檢查 BAN：`:test`（預設）只接受共用的測試帳號，`:production` 會拒絕它。`base_url:` 不影響這個檢查，所以真的 BAN 經過 proxy 時，仍然要傳 `mode: :production`。`mode:` 要依應用程式的執行環境決定，不要從 BAN 推導，否則這個檢查永遠會通過。設定表單可用 `Einvoice::Amego.sandbox?(ban:)` 檢查使用者輸入的 BAN。
 
 - **發票號碼由 Amego 配發**（自動配號）。可用 `provider.remaining_numbers` 查詢當期剩餘張數。
 - **時間差限制。** Amego 要求請求時間與伺服器誤差在 ±60 秒內，可用 `provider.server_time` 取得伺服器時間。

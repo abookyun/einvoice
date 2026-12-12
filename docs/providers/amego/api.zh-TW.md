@@ -200,7 +200,7 @@ Amego 對實際送出的字串計算簽章。JSON 的排版也是輸入的一部
 | `:test`（預設） | 共用的測試 BAN `12345678` | 其他 BAN |
 | `:production` | 其他 BAN | 共用的測試 BAN |
 
-兩者都以 `ValidationError` 拒絕。key 不做比對：BAN 決定帳號，而只有共用 key 能替 `12345678` 簽章（2.2）。`base_url` 不影響這個檢查，所以經過 proxy 時也要傳 `mode: :production`。`mode` 要依應用程式的執行環境決定，不要從 BAN 推導，否則這個檢查永遠會通過。`Einvoice::Amego.sandbox?(ban:)` 做同樣的判斷，但不會 raise，適合設定表單。
+兩者都以 `ValidationError` 拒絕。key 不做比對：BAN 決定帳號，而只有共用 key 能替 `12345678` 簽章（2.2）。`base_url` 不影響這個檢查，所以真的 BAN 經過 proxy 時，仍然要傳 `mode: :production`。`mode` 要依應用程式的執行環境決定，不要從 BAN 推導，否則這個檢查永遠會通過。`Einvoice::Amego.sandbox?(ban:)` 做同樣的判斷，但不會 raise，適合設定表單。
 
 **unified API 以外的方法。**
 
@@ -208,7 +208,7 @@ Amego 對實際送出的字串計算簽章。JSON 的排版也是輸入的一部
 | --- | --- | --- |
 | `server_time` | `/json/time` | Amego 的時間，UTC+8 的 `Time` |
 | `remaining_numbers(date:, track_api_code: "")` | `track_all` | `date` 所在那一期剩下的號碼數 |
-| `raw(path, payload)` | 任何 | 解析後的回應 |
+| `raw(path, payload)` | 任何需要簽章的 `POST` endpoint（3）。`/json/time` 是 `GET`，不能用 | 解析後的回應 |
 
 - **時間。** `time` 和 Amego 的時間相差超過 60 秒時，Amego 會拒絕（code `15`）。主機時間不準時，用 `server_time` 比對，再傳入 `clock: -> { Time.now + offset }`。
 - **剩下的號碼。** `remaining_numbers` 只計算自動配號、使用中、`TrackApiCode` 相符的字軌（3）。`now` 是空的字軌剩 `end - start + 1` 個號碼，否則剩 `end - now` 個。預設的 `""` 只計算沒有代碼的字軌。`f0401` 不帶代碼時，依後台的字軌順序（5.1），所以可能用到其他字軌。開立時有傳 `track_api_code` 的話，這裡也要傳同一個代碼。

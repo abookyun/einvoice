@@ -198,7 +198,7 @@ Each call sends one entry, also to the array endpoints (2.3).
 | `:test` (default) | The shared test BAN, `12345678` | Any other BAN |
 | `:production` | Any other BAN | The shared test BAN |
 
-Both refuse with `ValidationError`. The key is not compared. The BAN picks the account, and only the shared key can sign for `12345678` (2.2). `base_url` does not change the check, so a proxy needs `mode: :production` too. Take `mode` from where the app runs, not from the BAN, or the check always passes. `Einvoice::Amego.sandbox?(ban:)` gives the same answer without raising, for a settings form.
+Both refuse with `ValidationError`. The key is not compared. The BAN picks the account, and only the shared key can sign for `12345678` (2.2). `base_url` does not change the check, so a real BAN behind a proxy still needs `mode: :production`. Take `mode` from where the app runs, not from the BAN, or the check always passes. `Einvoice::Amego.sandbox?(ban:)` gives the same answer without raising, for a settings form.
 
 **Methods outside the unified API.**
 
@@ -206,7 +206,7 @@ Both refuse with `ValidationError`. The key is not compared. The BAN picks the a
 | --- | --- | --- |
 | `server_time` | `/json/time` | Amego's clock, as a `Time` in UTC+8 |
 | `remaining_numbers(date:, track_api_code: "")` | `track_all` | The numbers left for the period of `date` |
-| `raw(path, payload)` | Any | The parsed response |
+| `raw(path, payload)` | Any signed `POST` endpoint (3). Not `/json/time`, which is a `GET` | The parsed response |
 
 - **Clock.** Amego refuses a `time` more than 60 seconds from its clock (code `15`). If the host clock is off, compare it with `server_time`, and pass `clock: -> { Time.now + offset }`.
 - **Remaining numbers.** `remaining_numbers` counts tracks that are 自動配號, in use, and have the given `TrackApiCode` (3). A track with an empty `now` has `end - start + 1` numbers left. Otherwise it has `end - now`. The default `""` counts only tracks without a code. Without a code, `f0401` follows the track order in the back office (5.1), so it may use other tracks. If you issue with `track_api_code`, pass the same code here.
